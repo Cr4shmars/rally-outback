@@ -1,7 +1,7 @@
 // Construye el outback: cielo, terreno, pista, vegetación, público y letreros.
 import * as THREE from 'three';
 import { MAPA, ANCHO, HUNDE, altoLado, PUNTOS, REJILLA, DIST, NX, NZ, GX, GZ, CELDA, PIE, enPista, alturaSuelo, ruido, INICIO, META } from './pista.js';
-import * as E from './escenario.js';
+import * as E from './escenario.js'; import { materialTierra } from './tierra.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { caja, cil, unir, pintar, mover, viga, lienzo } from './geom.js';
 
@@ -42,13 +42,13 @@ export function crearMundo(raiz) { // construye el mapa que esté activo en pist
 
   // ---- Llanura y mesetas al fondo ----
   const cx = GX + NX * CELDA / 2, cz = GZ + NZ * CELDA / 2;
-  const llano = new THREE.Mesh(new THREE.CircleGeometry(1300, 24).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#b4442a' })); llano.position.set(cx, -.25, cz); escena.add(llano);
+  const llano = new THREE.Mesh(new THREE.CircleGeometry(1300, 24).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#bd5c36' })); llano.position.set(cx, -.25, cz); escena.add(llano);
   const mesas = [], fondo = new THREE.Group();
   for (let i = 0; i < 15; i++) {
     const a = i / 15 * 6.283 + Math.sin(i * 7) * .15, r = 640 + 90 * Math.sin(i * 3.1), h = 38 + 34 * Math.abs(Math.sin(i * 2.3)), w = 70 + 60 * Math.abs(Math.cos(i * 1.7));
     const g = i % 4 === 1 ? new THREE.SphereGeometry(1, 9, 5, 0, 6.283, 0, Math.PI / 2) : new THREE.CylinderGeometry(.72, 1, 1, 9, 2).translate(0, .5, 0);
     const p = g.attributes.position; for (let k = 0; k < p.count; k++) { const n = 1 + .11 * Math.sin(p.getX(k) * 9 + i) + .09 * Math.cos(p.getZ(k) * 8); p.setX(k, p.getX(k) * n); p.setZ(k, p.getZ(k) * n); }
-    mesas.push(pintar(mover(g, Math.sin(a) * r, -4, Math.cos(a) * r, 0, a, 0, w * 1.5, h, w * .8), ['#c4563c', '#b34a42', '#a8433f'][i % 3]));
+    mesas.push(pintar(mover(g, Math.sin(a) * r, -4, Math.cos(a) * r, 0, a, 0, w * 1.5, h, w * .8), ['#c8683f', '#ba5c40', '#b0553c'][i % 3]));
   }
   const mm = new THREE.Mesh(unir(mesas), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false })); mm.geometry.computeVertexNormals(); fondo.add(mm); escena.add(fondo);
 
@@ -58,7 +58,7 @@ export function crearMundo(raiz) { // construye el mapa que esté activo en pist
   const c1 = new THREE.Color(), tonos = ['#c04a28', '#b34124', '#cc5630', '#a93b22'].map(c => new THREE.Color(c)), seco = new THREE.Color('#cf8a3c');
 
   // ---- Terreno en bloques (para no dibujar lo que no se ve) ----
-  const BL = 26;
+  const BL = 26, matSuelo = materialTierra();
   for (let bj = 0; bj < NZ - 1; bj += BL) for (let bi = 0; bi < NX - 1; bi += BL) {
     const v = [], col = [];
     for (let j = bj; j < Math.min(NZ - 1, bj + BL); j++) for (let i = bi; i < Math.min(NX - 1, bi + BL); i++) {
@@ -72,7 +72,7 @@ export function crearMundo(raiz) { // construye el mapa que esté activo en pist
       }
     }
     if (!v.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(col), 3, true)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; escena.add(m);
+    const m = new THREE.Mesh(g, matSuelo); m.receiveShadow = true; escena.add(m);
   }
 
   // ---- Pista ----
@@ -82,15 +82,15 @@ export function crearMundo(raiz) { // construye el mapa que esté activo en pist
     const a = Math.abs(d), H = altoLado(s, d), n = Math.sin(s * .9 + k * 2.1) * .5 + Math.sin(s * .37 + k * 4.7) * .5, D = a < 5 ? d + (a > 2 && a < 4 ? n * .15 : 0) : d + Math.sign(d) * (.18 + n * .26) * Math.min(1, Math.abs(H) / 3), p = enPista(s, D);
     return [p.x, a <= PIE ? p.y : alturaSuelo(p.x, p.z) + (a > 9 ? -.25 : 0) + (a > 5 ? n * .3 * Math.min(1, Math.abs(H) / 3) : 0), p.z];
   };
-  const matPista = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, shadowSide: THREE.FrontSide }); // solo dan sombra las paredes que tapan el sol
+  const matPista = materialTierra(true), tonM = new THREE.Color('#dc8a50'); for (let k = 0; k < tonP.length; k++) if (Math.abs(cols[k] + cols[k + 1]) < 9.2) tonP[k].lerp(tonM, .6); // franjas más parejas: el detalle lo pone el sombreador
   for (let s0 = 0; s0 < PUNTOS.length - 1; s0 += 120) {
-    const v = [], col = []; const F = s => cols.map((d, k) => { if (MAPA.lados) return seccion(s, d, k); const p = enPista(s, d + (k > 1 && k < 8 ? 0 : Math.sin(s * .7 + k) * .22)); return [p.x, k === 0 || k === 9 ? alturaSuelo(p.x, p.z) - .3 : p.y, p.z]; });
+    const v = [], via = [], col = []; const F = s => cols.map((d, k) => { if (MAPA.lados) return seccion(s, d, k); const p = enPista(s, d + (k > 1 && k < 8 ? 0 : Math.sin(s * .7 + k) * .22)); return [p.x, k === 0 || k === 9 ? alturaSuelo(p.x, p.z) - .3 : p.y, p.z]; });
     for (let s = s0; s < Math.min(PUNTOS.length - 1, s0 + 120); s += 2) {
       const a = F(s), b = F(Math.min(s + 2, PUNTOS.length - 1.001));
-      for (let k = 0; k < cols.length - 1; k++) { v.push(...a[k], ...a[k + 1], ...b[k], ...a[k + 1], ...b[k + 1], ...b[k]); const t = .95 + .1 * (Math.abs(Math.sin(s * 91.7 + k * 47.3) * 43758.5) % 1); c1.copy(tonP[k]); if (MAPA.lados && Math.abs(cols[k] + cols[k + 1]) > 9.5 && Math.abs(altoLado(s, cols[k])) > 1.5) { const y = (a[k][1] + a[k + 1][1] + b[k][1] + b[k + 1][1]) / 4; if (Math.abs(a[k][1] - a[k + 1][1]) > .45) c1.copy(capa(y)); } c1.multiplyScalar(t); for (let n = 0; n < 6; n++) col.push(c1.r * 255, c1.g * 255, c1.b * 255); }
+      for (let k = 0; k < cols.length - 1; k++) { const d0 = cols[k], d1 = cols[k + 1], z = Math.min(s + 2, PUNTOS.length - 1.001); via.push(d0, s, d0, z, d1, s, d1, s, d0, z, d1, z); v.push(...a[k], ...a[k + 1], ...b[k], ...a[k + 1], ...b[k + 1], ...b[k]); const t = .95 + .1 * (Math.abs(Math.sin(s * 91.7 + k * 47.3) * 43758.5) % 1); c1.copy(tonP[k]); if (MAPA.lados && Math.abs(cols[k] + cols[k + 1]) > 9.5 && Math.abs(altoLado(s, cols[k])) > 1.5) { const y = (a[k][1] + a[k + 1][1] + b[k][1] + b[k + 1][1]) / 4; if (Math.abs(a[k][1] - a[k + 1][1]) > .45) c1.copy(capa(y)); } c1.multiplyScalar(t); for (let n = 0; n < 6; n++) col.push(c1.r * 255, c1.g * 255, c1.b * 255); }
     }
     for (let i = 0; i < v.length; i += 9) for (let k = 0; k < 3; k++) { const t = v[i + 3 + k]; v[i + 3 + k] = v[i + 6 + k]; v[i + 6 + k] = t; } // orden de caras hacia arriba
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(col.map(x => Math.min(255, x))), 3, true)); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(col.map(x => Math.min(255, x))), 3, true)); g.setAttribute('via', new THREE.Float32BufferAttribute(via, 2)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, matPista); m.receiveShadow = true; m.castShadow = !!MAPA.lados; escena.add(m);
   }
 
