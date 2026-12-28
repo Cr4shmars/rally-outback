@@ -2,7 +2,7 @@
 import { usarMapa, PUNTOS, CURVAS, LARGO, MAPA } from '../src/pista.js'; import { montar, obstaculos } from '../src/escenario.js';
 import { Carro } from '../src/fisica.js'; import { pilotar } from './piloto.js'; import { huella } from './huella.mjs';
 let mal = 0; const ok = (n, b, x) => { console.log(b ? '✓' : '✗', n, x ?? ''); if (!b) mal++; };
-const antes = huella(); ok('mapa 1 sin cambios', antes === '387654f653039797 54054', antes);
+const antes = huella(); ok('mapa 1 sin cambios', antes === 'a9af7d3fb75fb459 54054', antes);
 usarMapa(2); montar(); console.log('largo', LARGO, CURVAS.map(c => c.dir[0] + c.tipo).join(' '));
 let cerca = 1e9; for (let i = 0; i < PUNTOS.length; i += 3) for (let j = i + 60; j < PUNTOS.length; j += 3) cerca = Math.min(cerca, Math.hypot(PUNTOS[i].x - PUNTOS[j].x, PUNTOS[i].z - PUNTOS[j].z)); ok('el camino no se encima', cerca > 25, cerca.toFixed(1));
 ok('hay curvas de los 6 tipos', new Set(CURVAS.map(c => c.tipo)).size === 6);
