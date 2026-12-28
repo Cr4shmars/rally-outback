@@ -1,5 +1,7 @@
 # Activar la tabla global (desde el teléfono)
 
+**Ya está activa desde el 2026-12-28 (proyecto `rally-outback`, Firestore en `northamerica-south1`).** Los pasos quedan por si hay que repetirlos. Si cambian las reglas en `firestore.rules`, hay que publicarlas otra vez (paso 4).
+
 Sin esto el juego funciona, pero cada dispositivo ve solo sus propios tiempos. El plan gratuito (Spark) alcanza y no pide tarjeta. Si un menú no aparece, activa "Sitio de escritorio" en el navegador.
 
 1. **Crear el proyecto.** Entra a <https://console.firebase.google.com>, toca **Crear un proyecto**, ponle `rally-outback` y desactiva Google Analytics.
@@ -12,7 +14,7 @@ Sin esto el juego funciona, pero cada dispositivo ve solo sus propios tiempos. E
 La `apiKey` web de Firebase no es secreta: lo que protege los datos son las reglas del paso 4. No compartas nunca claves de "cuenta de servicio".
 
 ## Qué se guarda
-- `jugadores/{uid}`: `id`, `nombre`, `creado`, `mejor` (milisegundos) y `fecha`.
+- `jugadores/{uid}`: `id`, `nombre`, `creado`, `mejor` y `fecha` (Outback), `mejor2` y `fecha2` (Los Barrancos). Tiempos en milisegundos.
 - `meta/contador`: `ultimo`, el último ID entregado. Se crea solo con el primer jugador.
 
 ## Límites
