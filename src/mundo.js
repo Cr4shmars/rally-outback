@@ -9,15 +9,8 @@ export const SOL = new THREE.Vector3(-.62, .36, .7).normalize();
 const NIEBLA = '#f0a274';
 export const uTiempo = { value: 0 };
 
-export function crearMundo(raiz) { // construye el mapa que esté activo en pista.js, en su propio grupo
-  const escena = new THREE.Group(); raiz.add(escena); raiz.fog = new THREE.Fog(NIEBLA, 90, 340);
-  escena.add(new THREE.HemisphereLight('#ffd6c4', '#8a5c40', 1.7));
-  const sol = new THREE.DirectionalLight('#ffc68c', 3.7); escena.add(sol, sol.target);
-  const relleno = new THREE.DirectionalLight('#e2a48c', .95); relleno.position.set(.5, .45, -.8); escena.add(relleno);
-  sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.radius = 3.2; Object.assign(sol.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 5, far: 130 }); sol.shadow.bias = -.0012; sol.shadow.normalBias = .05;
-
-  // ---- Cielo de atardecer con sol ----
-  const cielo = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 14), new THREE.ShaderMaterial({
+export function crearCielo() {
+  return new THREE.Mesh(new THREE.SphereGeometry(900, 24, 14), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sol: { value: SOL } },
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: `varying vec3 d; uniform vec3 sol;
@@ -27,6 +20,24 @@ export function crearMundo(raiz) { // construye el mapa que esté activo en pist
         gl_FragColor = vec4(c,1.); 
         #include <colorspace_fragment>
       }` }));
+}
+// Mapa de reflejos del carro: el mismo cielo con suelo rojo, calculado una sola vez
+export function crearReflejos(render) {
+  const e = new THREE.Scene(), g = new THREE.PMREMGenerator(render), tono = render.toneMapping; render.toneMapping = THREE.NoToneMapping;
+  const suelo = new THREE.Mesh(new THREE.CircleGeometry(850, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#a8502c' })); suelo.position.y = -14;
+  const sol = new THREE.Mesh(new THREE.SphereGeometry(48, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 5.4, 3.4) })); sol.position.copy(SOL).multiplyScalar(700);
+  e.add(crearCielo(), suelo, sol); const t = g.fromScene(e, .012, 1, 1000).texture; g.dispose(); render.toneMapping = tono; return t;
+}
+
+export function crearMundo(raiz) { // construye el mapa que esté activo en pista.js, en su propio grupo
+  const escena = new THREE.Group(); raiz.add(escena); raiz.fog = new THREE.Fog(NIEBLA, 90, 340);
+  escena.add(new THREE.HemisphereLight('#ffd6c4', '#8a5c40', 1.7));
+  const sol = new THREE.DirectionalLight('#ffc68c', 3.7); escena.add(sol, sol.target);
+  const relleno = new THREE.DirectionalLight('#e2a48c', .95); relleno.position.set(.5, .45, -.8); escena.add(relleno);
+  sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.radius = 3.2; Object.assign(sol.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 5, far: 130 }); sol.shadow.bias = -.0012; sol.shadow.normalBias = .05;
+
+  // ---- Cielo de atardecer con sol ----
+  const cielo = crearCielo();
   cielo.renderOrder = -10; escena.add(cielo);
 
   // ---- Llanura y mesetas al fondo ----

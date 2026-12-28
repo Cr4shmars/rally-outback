@@ -1,9 +1,9 @@
 // Sedán de rally original de los 2000: azul, toma de aire, alerón grande y faldones. Sin marcas.
 import * as THREE from 'three';
 import { caja, cil, viga, loft, unir, pintar, mover, lienzo } from './geom.js';
-const AZUL = '#1450d2', OSC = '#0c2f86', NEGRO = '#15161a', VID = '#1b2a3a', ORO = '#e2a92e', GRIS = '#8e949c';
+const AZUL = '#0f5cf0', OSC = '#0c2f86', NEGRO = '#15161a', VID = '#1b2a3a', ORO = '#e2a92e', GRIS = '#8e949c';
 
-export function crearCarro() {
+export function crearCarro(reflejos) {
   const raiz = new THREE.Group(), chasis = new THREE.Group(); raiz.add(chasis);
   const sec = (z, w, b, t) => ({ z, p: [[-w * .9, b], [w * .9, b], [w, b + .16], [w, t - .16], [w * .9, t], [-w * .9, t], [-w, t - .16], [-w, b + .16]] });
   const l = [loft([sec(-2.2, .78, .36, .9), sec(-2.02, .86, .26, 1), sec(-1.3, .88, .22, 1.01), sec(.72, .88, .22, .95), sec(1.45, .87, .22, .86), sec(1.98, .82, .22, .74), sec(2.2, .7, .28, .6)], AZUL)];
@@ -33,7 +33,8 @@ export function crearCarro() {
   // Frente y cola
   l.push(caja(.62, .13, .06, 0, .63, 2.13, NEGRO, -.3), caja(.72, .15, .06, 0, .4, 2.19, NEGRO), caja(1.5, .05, .3, 0, .22, 2.1, NEGRO), caja(1.3, .14, .12, 0, .32, -2.16, NEGRO), caja(.5, .13, .02, 0, .66, -2.2, '#f3f3ee'));
   l.push(cil(.065, .065, .22, 8, -.5, .33, -2.24, GRIS, Math.PI / 2, 0, 0), cil(.045, .045, .23, 8, -.5, .33, -2.245, '#050505', Math.PI / 2, 0, 0));
-  const pintura = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 38, specular: '#3d302a' });
+  const pintura = new THREE.MeshPhysicalMaterial({ vertexColors: true, flatShading: true, metalness: .6, roughness: .34, clearcoat: .55, clearcoatRoughness: .06, envMap: reflejos, envMapIntensity: .42 });
+  const goma = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .8, envMap: reflejos, envMapIntensity: .25 });
   const m = new THREE.Mesh(unir(l), pintura); m.castShadow = true; chasis.add(m);
   // Número en las puertas
   const num = lienzo(128, 128, (c) => { c.fillStyle = '#ffc20e'; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); c.fillStyle = '#15161a'; c.font = '800 88px "Barlow Condensed", Arial Narrow, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('26', 63, 70); });
@@ -46,6 +47,6 @@ export function crearCarro() {
   const gr = [cil(.335, .335, .23, 14, 0, 0, 0, '#1c1a1a', 0, 0, Math.PI / 2)];
   for (const x of [-1, 1]) { gr.push(cil(.235, .235, .02, 14, x * .112, 0, 0, '#3a2c12', 0, 0, Math.PI / 2), cil(.06, .06, .03, 6, x * .122, 0, 0, ORO, 0, 0, Math.PI / 2)); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; gr.push(caja(.025, .055, .21, x * .122, Math.sin(a) * .125, Math.cos(a) * .125, ORO, -a)); } gr.push(pintar(mover(new THREE.TorusGeometry(.232, .018, 4, 14), x * .115, 0, 0, 0, Math.PI / 2, 0), ORO)); }
   const gRueda = unir(gr), ruedas = [];
-  for (const [x, z] of [[.8, 1.33], [-.8, 1.33], [.8, -1.3], [-.8, -1.3]]) { const dir = new THREE.Group(), w = new THREE.Mesh(gRueda, pintura); w.castShadow = true; dir.position.set(x, .335, z); dir.add(w); raiz.add(dir); ruedas.push({ dir, w, x, z, y: .335 }); }
+  for (const [x, z] of [[.8, 1.33], [-.8, 1.33], [.8, -1.3], [-.8, -1.3]]) { const dir = new THREE.Group(), w = new THREE.Mesh(gRueda, goma); w.castShadow = true; dir.position.set(x, .335, z); dir.add(w); raiz.add(dir); ruedas.push({ dir, w, x, z, y: .335 }); }
   return { raiz, chasis, ruedas, freno: v => { luzF.opacity = v ? 1 : 0; } };
 }

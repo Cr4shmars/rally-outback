@@ -5,7 +5,7 @@ import { PASO, VISUAL as V, CAMARA as K } from './config.js';
 import { Carro } from './fisica.js';
 import { MAPA, NUM, INICIO, LARGO, PUNTOS, PIE, usarMapa, altoLado, enPista, alturaSuelo, consultar } from './pista.js'; import { MAPAS } from './mapas.js';
 import { obstaculos, publico, montar } from './escenario.js'; import { Copiloto } from './copiloto.js';
-import { crearMundo } from './mundo.js'; import { crearCarro } from './modelo.js'; import { Polvo, Marcas } from './efectos.js';
+import { crearMundo, crearReflejos } from './mundo.js'; import { crearCarro } from './modelo.js'; import { Polvo, Marcas } from './efectos.js';
 import { Controles, TACTIL } from './controles.js'; import { Sonido } from './audio.js'; import * as T from './tabla.js';
 
 const $ = id => document.getElementById(id), cl = document.documentElement.classList; if (TACTIL) cl.add('es-tactil');
@@ -17,7 +17,7 @@ render.shadowMap.enabled = true; render.shadowMap.type = THREE.PCFShadowMap; // 
 render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.12;
 const escena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(K.fovBase, 1, .3, 1500);
 let guardado = +localStorage.getItem('rally.mapa'); if (MAPAS[guardado]) { usarMapa(guardado); montar(); }
-const mundos = {}; let mundo = mundos[NUM] = crearMundo(escena); const modelo = crearCarro(), polvo = new Polvo(escena, TACTIL ? 190 : 280), marcas = new Marcas(escena); escena.add(modelo.raiz); modelo.raiz.rotation.order = 'YXZ';
+const mundos = {}; let mundo = mundos[NUM] = crearMundo(escena); const modelo = crearCarro(crearReflejos(render)), polvo = new Polvo(escena, TACTIL ? 190 : 280), marcas = new Marcas(escena); escena.add(modelo.raiz); modelo.raiz.rotation.order = 'YXZ';
 let carro = new Carro(obstaculos); const sonido = new Sonido(), copiloto = new Copiloto($('nota'), sonido);
 
 let estado = 'menu', pausa = false, cuenta = 0, ultimaCifra = '', acum = 0, reloj = 0, espera = 0, parciales = [], mejores = leerParciales(), avisoT = 0, avisoSalto = false, sacudida = 0;
