@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function nombreValido(n) {
+      return n is string && n.size() >= 1 && n.size() <= 12;
+    }
+    // 45 s a 15 min: menos que eso es imposible en esta etapa (mismo límite en src/config.js)
+    function tiempoValido(t) {
+      return t is int && t >= 45000 && t <= 900000;
+    }
+
+    // Último ID entregado. Solo sube de uno en uno y junto con el alta de un jugador nuevo.
+    match /meta/contador {
+      allow get: if true;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['ultimo'])
+        && request.resource.data.ultimo == 1
+        && !exists(/databases/$(database)/documents/jugadores/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/jugadores/$(request.auth.uid)).data.id == 1;
+      allow update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['ultimo'])
+        && request.resource.data.ultimo == resource.data.ultimo + 1
+        && !exists(/databases/$(database)/documents/jugadores/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/jugadores/$(request.auth.uid)).data.id == request.resource.data.ultimo;
+      allow delete: if false;
+    }
+
+    match /jugadores/{uid} {
+      allow read: if true;
+
+      // Alta: sin tiempo, y con el ID que acaba de entregar el contador en la misma operación.
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id', 'nombre', 'creado'])
+        && request.resource.data.keys().hasAll(['id', 'nombre', 'creado'])
+        && nombreValido(request.resource.data.nombre)
+        && request.resource.data.creado == request.time
+        && request.resource.data.id is int
+        && request.resource.data.id == getAfter(/databases/$(database)/documents/meta/contador).data.ultimo
+        && (!exists(/databases/$(database)/documents/meta/contador)
+            || request.resource.data.id == get(/databases/$(database)/documents/meta/contador).data.ultimo + 1);
+
+      // Cambios: solo el dueño, solo nombre y mejor tiempo, y el tiempo solo puede mejorar.
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'mejor', 'fecha'])
+        && nombreValido(request.resource.data.nombre)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['mejor', 'fecha'])
+            || (tiempoValido(request.resource.data.mejor)
+                && request.resource.data.fecha == request.time
+                && (!('mejor' in resource.data) || request.resource.data.mejor < resource.data.mejor)));
+
+      allow delete: if false;
+    }
+  }
+}

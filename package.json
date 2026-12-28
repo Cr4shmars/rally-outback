@@ -1,0 +1,21 @@
+{
+  "name": "rally-outback",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node scripts/simular.mjs"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "mpg123-decoder": "^1.0.3",
+    "vite": "^8.4.6"
+  }
+}

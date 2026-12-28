@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Rally Outback</title>
+<meta name="description" content="Rally arcade en el outback australiano: 1.4 km de tierra roja contra el reloj.">
+<meta name="theme-color" content="#7a2417">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icono.svg"><link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<canvas id="lienzo" aria-label="Juego de rally en 3D"></canvas>
+
+<div id="hud" hidden>
+  <div class="reloj"><b id="tiempo">0:00.000</b><span id="parcial" aria-live="polite"></span></div>
+  <div class="avance"><i id="avance"></i></div>
+  <div class="vel"><b id="vel">0</b><span>km/h</span><em id="marcha">1</em></div>
+</div>
+<div id="aviso" role="status"></div>
+<div id="cuenta" aria-live="assertive"></div>
+
+<div id="tactil" hidden>
+  <div class="grupo izq">
+    <button data-b="izq" aria-label="Izquierda"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+    <button data-b="der" aria-label="Derecha"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+  </div>
+  <button data-b="reiniciar" aria-label="Volver al último checkpoint"><svg viewBox="0 0 24 24"><path d="M5 5v5h5M5.5 10a7.5 7.5 0 1 1-1 5"/></svg></button>
+  <div class="grupo der">
+    <button data-b="mano">Freno<br>de mano</button>
+    <button data-b="freno">Frenar</button>
+    <button data-b="gas">Acelerar</button>
+  </div>
+</div>
+<div id="esquina">
+  <button id="bPausa" aria-label="Pausa" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  <button id="bMudo" aria-label="Silenciar"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="onda" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/><path class="tacha" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button>
+</div>
+
+<main id="capa">
+  <section id="pNombre" class="panel" hidden>
+    <h2>¿Quién maneja?</h2>
+    <form id="fNombre"><label for="nombre">Tu nombre, hasta 12 caracteres</label>
+      <input id="nombre" maxlength="12" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="go" required>
+      <p class="error" id="errNombre" role="alert"></p><button class="pri">Guardar</button></form>
+  </section>
+  <section id="pMenu" class="menu" hidden>
+    <h1>Rally<br>Outback</h1>
+    <p class="ficha"><b id="mId"></b><span id="mNombre"></span><button id="bNombre" class="liga">Cambiar nombre</button></p>
+    <p class="mejor">Mejor tiempo <b id="mMejor"></b></p>
+    <div class="fila"><button id="bCorrer" class="pri">Correr</button><button id="bTabla">Tabla</button></div>
+    <p class="ayuda solo-pc"><kbd>W A S D</kbd> o flechas para manejar, <kbd>Espacio</kbd> freno de mano, <kbd>R</kbd> último checkpoint</p>
+    <p class="ayuda solo-tactil">Toca el freno de mano al entrar a las horquillas y sigue acelerando</p>
+  </section>
+  <section id="pPausa" class="panel" hidden><h2>Pausa</h2><div class="col"><button id="bSeguir" class="pri">Continuar</button><button id="bOtra2">Empezar de nuevo</button><button id="bMenu2">Salir al menú</button></div></section>
+  <section id="pFin" class="panel" hidden>
+    <h2 id="fTitulo"></h2><p class="grande" id="fTiempo"></p><p id="fDetalle"></p><p id="fPos" class="suave" aria-live="polite"></p>
+    <div class="fila"><button id="bOtra" class="pri">Otra vez</button><button id="bTabla2">Tabla</button><button id="bMenu">Menú</button></div>
+  </section>
+  <section id="pTabla" class="panel ancho" hidden>
+    <header><h2>Tabla de tiempos</h2><span id="tModo"></span></header>
+    <div class="rueda"><table><thead><tr><th>Pos.</th><th>ID</th><th>Nombre</th><th>Tiempo</th></tr></thead><tbody id="tFilas"></tbody></table></div>
+    <div class="fila"><button id="bVolver" class="pri">Volver</button></div>
+  </section>
+</main>
+<div id="girar"><svg viewBox="0 0 64 64"><rect x="21" y="9" width="22" height="40" rx="4"/><path d="M9 44c3 9 11 13 21 13m0 0-6-5m6 5-6 4"/></svg><p>Gira tu teléfono para correr</p></div>
+<div id="carga"><p>Preparando la etapa…</p></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
