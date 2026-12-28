@@ -151,5 +151,15 @@ $('carga').classList.add('fuera');
 
 if (import.meta.env.DEV) { // ayudas para pruebas, no llegan al sitio publicado
   const { pilotar } = await import('../scripts/piloto.js'); let bot = 0; const leer = ctl.leer.bind(ctl); ctl.leer = () => bot ? pilotar(carro, bot) : leer();
-  window.rally = { get carro() { return carro; }, ctl, render, sonido, copiloto, cambiarMapa, get mundo() { return mundo; }, correr, T, get estado() { return estado; }, bot: n => bot = n, avanzar: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) cuadro(dt); return { estado, s: Math.round(carro.q.s), t: carro.tiempo, info: { ...render.info.render } }; }, ir: s => { carro.colocar(s); iguala(); camReset = true; }, cam };
+  // Capturas repetibles para comparar antes y después: rally.foto('nombre', mapa, distancia, vista)
+  const foto = async (nombre, mapa, s, vista = 'juego', nivel = .85) => {
+    render.setAnimationLoop(null); if (estado !== 'menu') menu(); cambiarMapa(mapa); correr(); sonido.silenciar(true); bot = nivel; for (let i = 0; i < 250; i++) cuadro(1 / 60); while (carro.q.s < s) cuadro(1 / 60);
+    if (vista === 'freno') { bot = 0; ctl.t = { freno: true }; for (let i = 0; i < 14; i++) cuadro(1 / 60); }
+    if (vista === 'mano') { bot = 0; ctl.t = { der: true, gas: true, mano: true }; for (let i = 0; i < 26; i++) cuadro(1 / 60); }
+    render.setPixelRatio(1); render.setSize(1280, 720, false); cam.aspect = 16 / 9; cam.updateProjectionMatrix(); polvo.mat.uniforms.alto.value = 720;
+    const c = { frente: [2.1, 1.25, 4.6], atras: [-2.4, 1.5, -4.6], lado: [4.6, 1.3, 1.6] }[vista];
+    if (c) { const sn = Math.sin(carro.h), cs = Math.cos(carro.h); cam.position.set(carro.x + c[0] * cs + c[2] * sn, carro.y + c[1], carro.z - c[0] * sn + c[2] * cs); cam.fov = 42; cam.lookAt(carro.x, carro.y + .65, carro.z); cam.updateProjectionMatrix(); }
+    render.render(escena, cam); const u = $('lienzo').toDataURL('image/jpeg', .9); ctl.t = {}; await fetch('http://127.0.0.1:5199/' + nombre + '.jpg', { method: 'POST', body: u }); return [nombre, Math.round(carro.q.s), render.info.render.calls, render.info.render.triangles];
+  };
+  window.rally = { get carro() { return carro; }, ctl, render, sonido, copiloto, cambiarMapa, get mundo() { return mundo; }, correr, T, get estado() { return estado; }, bot: n => bot = n, avanzar: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) cuadro(dt); return { estado, s: Math.round(carro.q.s), t: carro.tiempo, info: { ...render.info.render } }; }, ir: s => { carro.colocar(s); iguala(); camReset = true; }, cam, escena, modelo, foto };
 }

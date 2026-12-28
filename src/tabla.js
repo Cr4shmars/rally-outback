@@ -7,7 +7,8 @@ const poner = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const conLimite = (p, ms = 9000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('tiempo agotado')), ms))]);
 
 export const limpiarNombre = n => [...String(n).normalize('NFC').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 12).join('').slice(0, 12).trim();
-export const hayNube = !!(firebaseConfig.apiKey && firebaseConfig.projectId);
+// En desarrollo no se toca la tabla real, salvo con ?nube en la dirección
+export const hayNube = !!(firebaseConfig.apiKey && firebaseConfig.projectId) && (!import.meta.env.DEV || new URLSearchParams(location.search).has('nube'));
 export let jugador = leer(K, null); // {id, nombre, nube, mejor (mapa 1), mejor2 (mapa 2)}
 const TODOS = Object.values(MAPAS), KL = m => 'rally.tablaLocal' + m.sufijo;
 let fb = null, conectando = null;
