@@ -1,6 +1,6 @@
 // Física arcade con paso fijo. No usa Three.js: el mismo código corre en el juego y en las pruebas.
 import { PASO, MANEJO as M } from './config.js';
-import { alturaSuelo, consultar, enPista, BERMA, CHECKPOINTS, INICIO, META } from './pista.js';
+import { alturaSuelo, consultar, enPista, altoLado, MAPA, PUNTOS, PIE, BERMA, CHECKPOINTS, INICIO } from './pista.js';
 
 const lim = (v, a, b) => v < a ? a : v > b ? b : v;
 const hacia = (v, o, p) => v < o ? Math.min(o, v + p) : Math.max(o, v - p);
@@ -14,7 +14,7 @@ export class Carro {
   celda(x, z) { return Math.floor(x / 8) * 4096 + Math.floor(z / 8); }
   reiniciar() { this.sig = 0; this.pasos = 0; this.tiempo = 0; this.final = null; this.colocar(INICIO - 2.4); }
   colocar(s) {
-    const p = enPista(s); Object.assign(this, { x: p.x, z: p.z, h: p.h, vx: 0, vz: 0, vy: 0, giro: 0, volante: 0, aire: false, tAire: 0, f: 0, r: 0, ax: 0, ay: 0, derrape: 0, golpe: 0, caida: 0, fuera: false, perdido: false, acel: 0 });
+    const p = enPista(s); Object.assign(this, { x: p.x, z: p.z, h: p.h, vx: 0, vz: 0, vy: 0, giro: 0, volante: 0, aire: false, tAire: 0, f: 0, r: 0, ax: 0, ay: 0, derrape: 0, golpe: 0, caida: 0, fuera: false, perdido: false, barranco: false, cae: 0, acel: 0 });
     this.y = this.suelo = alturaSuelo(p.x, p.z); this.q = consultar(p.x, p.z); this.q = consultar(p.x, p.z, Math.round(s));
   }
   alCheckpoint() { this.colocar(this.sig ? CHECKPOINTS[this.sig - 1] : INICIO - 2.4); }
@@ -69,13 +69,15 @@ export class Carro {
     if (this.aire) {
       this.vy = vb; this.y += vb * dt; this.tAire += dt;
       if (this.y <= y) { this.caida = Math.max(0, vs - vb); this.aire = false; this.y = y; this.vy = vs; }
-    } else if (vb > vs + 1.4 && v > 8) { this.aire = true; this.tAire = 0; this.vy = Math.min(vb, 7); this.y += this.vy * dt; }
+    } else if (vb > vs + 1.4 && (v > 8 || vs < -5)) { this.aire = true; this.tAire = 0; this.vy = Math.min(vb, 7); this.y += this.vy * dt; }
     else { this.y = y; this.vy = lim(vs, -8, 8); }
 
     // Avance
     this.q = consultar(this.x, this.z, this.q.i);
     if (this.q.dist > 16) { const g = consultar(this.x, this.z); if (g.dist < 9 && Math.abs(g.i - this.q.i) < 60) this.q = g; }
-    this.perdido = this.q.dist > 60;
+    if (MAPA.lados && (this.cae || (altoLado(this.q.s, this.q.d) < -4 && Math.abs(this.q.d) > 5 && this.y < PUNTOS[this.q.i].y - 1.2))) this.cae += dt; // ya no hay regreso
+    this.barranco = this.cae > 0.95;
+    this.perdido = this.q.dist > 60 || this.barranco;
     if (this.final === null) {
       const meta = CHECKPOINTS[this.sig];
       if (this.q.s >= meta && ant.s < meta && Math.abs(this.q.d) < BERMA + 2.5) {
@@ -86,7 +88,22 @@ export class Carro {
     }
     this.pasos++; this.tiempo = this.final ?? Math.round(this.pasos * dt * 1000);
   }
+  // Paredes del cañón: un límite continuo a cada lado del camino, sin piezas sueltas donde atorarse
+  paredes() {
+    for (const m of [0.95, -0.95]) {
+      const q = consultar(this.x + Math.sin(this.h) * m, this.z + Math.cos(this.h) * m, this.q.i), H = altoLado(q.s, q.d), mete = Math.abs(q.d) - (PIE - M.anchoCarro);
+      if (mete <= 0 || H < 1.2 || q.dist > 7 || this.y > PUNTOS[q.i].y + H) continue;
+      const h = PUNTOS[q.i].h, l = Math.sign(q.d), nx = l * Math.cos(h), nz = -l * Math.sin(h), vn = this.vx * nx + this.vz * nz, p = Math.min(mete, .25);
+      this.x += nx * p; this.z += nz * p; if (vn >= 0) continue;
+      const f = 1 - Math.min(M.friccionChoque, -vn * .03); this.vx = (this.vx - nx * vn * (1 + M.rebote)) * f; this.vz = (this.vz - nz * vn * (1 + M.rebote)) * f;
+      const lado = Math.sign(Math.sin(this.h) * nz - Math.cos(this.h) * nx) || 1; this.giro += -lado * m * Math.min(1.6, -vn * .12); this.golpe = Math.max(this.golpe, -vn);
+    }
+  }
   chocar() {
+    if (MAPA.lados) this.paredes();
+    if (this.cae && this.q.dist < 14) { // la ladera no deja volver a subir
+      const h = PUNTOS[this.q.i].h, l = Math.sign(this.q.d), nx = -l * Math.cos(h), nz = l * Math.sin(h), vn = this.vx * nx + this.vz * nz; if (vn < 1.5) { this.vx += nx * (1.5 - vn); this.vz += nz * (1.5 - vn); }
+    }
     if (this.y - this.suelo > 1.5) return;
     const cx = Math.floor(this.x / 8), cz = Math.floor(this.z / 8);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {

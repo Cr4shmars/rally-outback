@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node scripts/simular.mjs"
+    "test": "node scripts/simular.mjs && node scripts/simular2.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",

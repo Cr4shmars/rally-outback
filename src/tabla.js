@@ -1,18 +1,19 @@
 // Jugador y tabla de tiempos. Local siempre; global con Firebase cuando hay configuración.
 import { firebaseConfig } from './firebase-config.js';
-import { TIEMPO_MIN, TIEMPO_MAX } from './config.js';
-const K = 'rally.jugador', KL = 'rally.tablaLocal', KN = 'rally.ultimoId';
+import { TIEMPO_MAX } from './config.js'; import { MAPA } from './pista.js'; import { MAPAS } from './mapas.js';
+const K = 'rally.jugador', KN = 'rally.ultimoId';
 const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const poner = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const conLimite = (p, ms = 9000) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('tiempo agotado')), ms))]);
 
 export const limpiarNombre = n => [...String(n).normalize('NFC').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 12).join('').slice(0, 12).trim();
 export const hayNube = !!(firebaseConfig.apiKey && firebaseConfig.projectId);
-export let jugador = leer(K, null); // {id, nombre, mejor, nube}
+export let jugador = leer(K, null); // {id, nombre, nube, mejor (mapa 1), mejor2 (mapa 2)}
+const TODOS = Object.values(MAPAS), KL = m => 'rally.tablaLocal' + m.sufijo;
 let fb = null, conectando = null;
 
 const guardarJ = () => poner(K, jugador);
-function guardarLocal() { const l = leer(KL, []).filter(f => f.id !== jugador.id); if (jugador.mejor) l.push({ id: jugador.id, nombre: jugador.nombre, mejor: jugador.mejor }); poner(KL, l.sort((a, b) => a.mejor - b.mejor).slice(0, 100)); }
+function guardarLocal() { for (const m of TODOS) { const l = leer(KL(m), []).filter(f => f.id !== jugador.id), t = jugador[m.campo]; if (t) l.push({ id: jugador.id, nombre: jugador.nombre, mejor: t }); poner(KL(m), l.sort((a, b) => a.mejor - b.mejor).slice(0, 100)); } }
 
 async function conectar() {
   if (fb) return fb; if (!hayNube) return null;
@@ -36,10 +37,10 @@ async function subir() {
     d = { id, nombre };
   }
   const cambio = {}; if (d.nombre !== jugador.nombre) cambio.nombre = jugador.nombre;
-  if (jugador.mejor && jugador.mejor >= TIEMPO_MIN && (!d.mejor || jugador.mejor < d.mejor)) { cambio.mejor = jugador.mejor; cambio.fecha = F.serverTimestamp(); }
+  for (const m of TODOS) { const t = jugador[m.campo], n = d[m.campo]; if (t && t >= m.tiempoMin && (!n || t < n)) { cambio[m.campo] = t; cambio[m.fecha] = F.serverTimestamp(); } }
   if (Object.keys(cambio).length) await F.updateDoc(yo, cambio);
-  if (jugador.id !== d.id) poner(KL, leer(KL, []).filter(f => f.id !== jugador.id));
-  jugador.id = d.id; jugador.nube = true; if (d.mejor && (!jugador.mejor || d.mejor < jugador.mejor)) jugador.mejor = d.mejor; guardarJ(); guardarLocal(); return true;
+  if (jugador.id !== d.id) for (const m of TODOS) poner(KL(m), leer(KL(m), []).filter(f => f.id !== jugador.id));
+  jugador.id = d.id; jugador.nube = true; for (const { campo: c } of TODOS) if (d[c] && (!jugador[c] || d[c] < jugador[c])) jugador[c] = d[c]; guardarJ(); guardarLocal(); return true;
 }
 
 export async function registrar(nombre) {
@@ -49,17 +50,18 @@ export async function registrar(nombre) {
 }
 // Guarda en el dispositivo al instante; la nube va aparte para no hacer esperar.
 export function anotar(ms) {
-  const antes = jugador.mejor; if (ms < TIEMPO_MIN || ms > TIEMPO_MAX) return { antes, record: false, valido: false };
-  const record = !antes || ms < antes; if (record) { jugador.mejor = ms; guardarJ(); guardarLocal(); } return { antes, record, valido: true };
+  const c = MAPA.campo, antes = jugador[c]; if (ms < MAPA.tiempoMin || ms > TIEMPO_MAX) return { antes, record: false, valido: false };
+  const record = !antes || ms < antes; if (record) { jugador[c] = ms; guardarJ(); guardarLocal(); } return { antes, record, valido: true };
 }
-export async function tabla() {
+export async function tabla(m = MAPA) {
+  const c = m.campo, mio = jugador?.[c];
   if (hayNube) try {
     return await conLimite((async () => {
       await sincronizar().catch(e => console.warn('Sin sincronizar:', e.message)); const { F, db } = await conectar(), col = F.collection(db, 'jugadores');
-      const filas = (await F.getDocs(F.query(col, F.orderBy('mejor'), F.limit(20)))).docs.map(x => x.data()); let pos = null;
-      if (jugador?.mejor) { const i = filas.findIndex(f => f.id === jugador.id); pos = i >= 0 ? i + 1 : (await F.getCount(F.query(col, F.where('mejor', '<', jugador.mejor)))).data().count + 1; }
+      const filas = (await F.getDocs(F.query(col, F.orderBy(c), F.limit(20)))).docs.map(x => ({ ...x.data(), mejor: x.data()[c] })); let pos = null;
+      if (mio) { const i = filas.findIndex(f => f.id === jugador.id); pos = i >= 0 ? i + 1 : (await F.getCount(F.query(col, F.where(c, '<', mio)))).data().count + 1; }
       return { modo: 'global', filas, pos };
     })());
   } catch (e) { console.warn('Tabla global no disponible:', e.message); }
-  const l = leer(KL, []), i = l.findIndex(f => f.id === jugador?.id); return { modo: hayNube ? 'sin conexión' : 'local', filas: l.slice(0, 20), pos: i >= 0 ? i + 1 : null };
+  const l = leer(KL(m), []), i = l.findIndex(f => f.id === jugador?.id); return { modo: hayNube ? 'sin conexión' : 'local', filas: l.slice(0, 20), pos: i >= 0 ? i + 1 : null };
 }

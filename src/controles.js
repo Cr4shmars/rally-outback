@@ -1,12 +1,17 @@
 // Teclado y botones táctiles con multitouch.
-export const TACTIL = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('tactil');
-const TECLAS = { ArrowLeft: 'izq', KeyA: 'izq', ArrowRight: 'der', KeyD: 'der', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'freno', KeyS: 'freno', Space: 'mano' };
+// Botones en pantalla solo en teléfonos y tabletas. Una PC con pantalla táctil se maneja con teclado.
+const ua = navigator.userAgent, dedos = navigator.maxTouchPoints > 0, grueso = matchMedia('(pointer: coarse)').matches;
+export const TACTIL = new URLSearchParams(location.search).has('tactil') || /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || !!navigator.userAgentData?.mobile
+  || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)                       // iPad se anuncia como Mac
+  || (/Linux/.test(ua) && !/CrOS/.test(ua) && dedos && grueso);                    // Android con "sitio de escritorio"
+const TECLAS = { ArrowLeft: 'izq', KeyA: 'izq', ArrowRight: 'der', KeyD: 'der', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'freno', KeyS: 'freno', ShiftLeft: 'mano', ShiftRight: 'mano', Space: 'mano' };
 export class Controles {
-  constructor(panel, alReiniciar, alPausar) {
+  constructor(panel, alReiniciar, alPausar, alSilenciar) {
     this.t = {}; this.b = {}; this.activo = false; this.dedos = new Map(); this.panel = panel; this.alReiniciar = alReiniciar;
     addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;
       if (e.code === 'Escape' || e.code === 'KeyP') return alPausar();
+      if (e.code === 'KeyM' && !e.repeat) return alSilenciar();
       if (!this.activo) return; const k = TECLAS[e.code]; if (k) { this.t[k] = true; e.preventDefault(); } else if (e.code === 'KeyR' && !e.repeat) alReiniciar();
     });
     addEventListener('keyup', e => { const k = TECLAS[e.code]; if (k) this.t[k] = false; });

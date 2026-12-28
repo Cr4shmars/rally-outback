@@ -5,9 +5,15 @@ service cloud.firestore {
     function nombreValido(n) {
       return n is string && n.size() >= 1 && n.size() <= 12;
     }
-    // 45 s a 15 min: menos que eso es imposible en esta etapa (mismo límite en src/config.js)
-    function tiempoValido(t) {
-      return t is int && t >= 45000 && t <= 900000;
+    // Un tiempo nuevo debe ser posible (mínimos iguales a src/mapas.js), traer la hora del servidor y mejorar el anterior.
+    // Mapa 1: 'mejor' y 'fecha'. Mapa 2: 'mejor2' y 'fecha2'.
+    function mejora(campo, fecha, minimo) {
+      let cambia = request.resource.data.diff(resource.data).affectedKeys();
+      return !cambia.hasAny([campo, fecha])
+        || (request.resource.data[campo] is int
+            && request.resource.data[campo] >= minimo && request.resource.data[campo] <= 900000
+            && request.resource.data[fecha] == request.time
+            && (!(campo in resource.data) || request.resource.data[campo] < resource.data[campo]));
     }
 
     // Último ID entregado. Solo sube de uno en uno y junto con el alta de un jugador nuevo.
@@ -42,12 +48,10 @@ service cloud.firestore {
 
       // Cambios: solo el dueño, solo nombre y mejor tiempo, y el tiempo solo puede mejorar.
       allow update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'mejor', 'fecha'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'mejor', 'fecha', 'mejor2', 'fecha2'])
         && nombreValido(request.resource.data.nombre)
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['mejor', 'fecha'])
-            || (tiempoValido(request.resource.data.mejor)
-                && request.resource.data.fecha == request.time
-                && (!('mejor' in resource.data) || request.resource.data.mejor < resource.data.mejor)));
+        && mejora('mejor', 'fecha', 45000)
+        && mejora('mejor2', 'fecha2', 60000);
 
       allow delete: if false;
     }

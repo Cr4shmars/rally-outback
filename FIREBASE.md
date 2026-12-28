@@ -16,6 +16,6 @@ La `apiKey` web de Firebase no es secreta: lo que protege los datos son las regl
 - `meta/contador`: `ultimo`, el último ID entregado. Se crea solo con el primer jugador.
 
 ## Límites
-- Las reglas rechazan tiempos menores a 45 s o mayores a 15 min, y tiempos que no mejoren el anterior. No pueden detectar a alguien que invente un tiempo creíble: para eso haría falta un servidor que repita la carrera.
+- Las reglas rechazan tiempos menores a 45 s (Outback) o 60 s (Los Barrancos), mayores a 15 min, y tiempos que no mejoren el anterior. No pueden detectar a alguien que invente un tiempo creíble: para eso haría falta un servidor que repita la carrera.
 - El jugador vive en el navegador. Si borra los datos del sitio o cambia de teléfono, recibe un ID nuevo.
 - Para quitar un registro, bórralo desde la consola de Firebase.

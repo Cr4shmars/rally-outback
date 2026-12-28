@@ -46,6 +46,7 @@ export const MANEJO = {
   rebote: 0.25,               // qué tanto rebota en un choque
   friccionChoque: 0.12,       // velocidad que pierde al rozar
   radioCarro: 1.05,
+  anchoCarro: 0.95,           // media anchura contra las paredes del cañón
 };
 
 // Suspensión e inclinación: solo visual, no cambia los tiempos.
@@ -58,5 +59,5 @@ export const CAMARA = {
   suavidadGiro: 5.5, fovBase: 62, fovExtra: 17,
 };
 
-// Límites de tiempos aceptados (ms). Deben coincidir con firestore.rules.
-export const TIEMPO_MIN = 45000, TIEMPO_MAX = 900000;
+// Tiempo máximo aceptado (ms). El mínimo de cada mapa está en mapas.js. Deben coincidir con firestore.rules.
+export const TIEMPO_MAX = 900000;
