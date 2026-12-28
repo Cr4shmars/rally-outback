@@ -5,7 +5,7 @@ import { PASO, VISUAL as V, CAMARA as K } from './config.js';
 import { Carro } from './fisica.js';
 import { MAPA, NUM, INICIO, LARGO, PUNTOS, PIE, usarMapa, altoLado, enPista, alturaSuelo, consultar } from './pista.js'; import { MAPAS } from './mapas.js';
 import { obstaculos, publico, montar } from './escenario.js'; import { Copiloto } from './copiloto.js';
-import { crearMundo, crearReflejos } from './mundo.js'; import { crearCarro } from './modelo.js'; import { Polvo, Marcas } from './efectos.js';
+import { crearMundo, crearReflejos } from './mundo.js'; import { crearCarro } from './modelo.js'; import { Polvo, Piedras, Marcas } from './efectos.js';
 import { Controles, TACTIL } from './controles.js'; import { Sonido } from './audio.js'; import * as T from './tabla.js';
 
 const $ = id => document.getElementById(id), cl = document.documentElement.classList; if (TACTIL) cl.add('es-tactil');
@@ -17,7 +17,7 @@ render.shadowMap.enabled = true; render.shadowMap.type = THREE.PCFShadowMap; // 
 render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.12;
 const escena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(K.fovBase, 1, .3, 1500);
 let guardado = +localStorage.getItem('rally.mapa'); if (MAPAS[guardado]) { usarMapa(guardado); montar(); }
-const mundos = {}; let mundo = mundos[NUM] = crearMundo(escena); const modelo = crearCarro(crearReflejos(render)), polvo = new Polvo(escena, TACTIL ? 190 : 280), marcas = new Marcas(escena); escena.add(modelo.raiz); modelo.raiz.rotation.order = 'YXZ';
+const mundos = {}; let mundo = mundos[NUM] = crearMundo(escena); const modelo = crearCarro(crearReflejos(render)), polvo = new Polvo(escena, TACTIL ? 190 : 280), piedras = new Piedras(escena), marcas = new Marcas(escena); escena.add(modelo.raiz); modelo.raiz.rotation.order = 'YXZ';
 let carro = new Carro(obstaculos); const sonido = new Sonido(), copiloto = new Copiloto($('nota'), sonido);
 
 let estado = 'menu', pausa = false, cuenta = 0, ultimaCifra = '', acum = 0, reloj = 0, espera = 0, parciales = [], mejores = leerParciales(), avisoT = 0, avisoSalto = false, sacudida = 0;
@@ -37,15 +37,15 @@ for (const b of botonesMapa) { const m = MAPAS[b.dataset.mapa]; b.innerHTML = `$
 const PANELES = ['pNombre', 'pMenu', 'pPausa', 'pFin', 'pTabla'];
 function ver(p) { for (const k of PANELES) $(k).hidden = k !== p; }
 function menu() {
-  estado = 'menu'; pausa = false; ctl.activo = false; ctl.soltar(); cl.remove('corriendo'); $('hud').hidden = $('tactil').hidden = $('bPausa').hidden = true; $('cuenta').textContent = ''; $('aviso').classList.remove('v'); carro.reiniciar(); copiloto.preparar(); for (const b of botonesMapa) b.setAttribute('aria-pressed', +b.dataset.mapa === NUM); $('mNotas').hidden = !MAPA.copiloto; polvo.limpiar(); marcas.limpiar(); iguala();
+  estado = 'menu'; pausa = false; ctl.activo = false; ctl.soltar(); cl.remove('corriendo'); $('hud').hidden = $('tactil').hidden = $('bPausa').hidden = true; $('cuenta').textContent = ''; $('aviso').classList.remove('v'); carro.reiniciar(); copiloto.preparar(); for (const b of botonesMapa) b.setAttribute('aria-pressed', +b.dataset.mapa === NUM); $('mNotas').hidden = !MAPA.copiloto; polvo.limpiar(); piedras.limpiar(); marcas.limpiar(); iguala();
   const j = T.jugador; if (!j) { ver('pNombre'); return; } $('mId').textContent = `#${j.id}`; $('mNombre').textContent = j.nombre; $('mMejor').textContent = fmt(j[MAPA.campo]); ver('pMenu');
 }
 function correr() {
-  sonido.iniciar(); copiloto.despertar(); copiloto.preparar(); pantallaCompleta(); ver(null); estado = 'cuenta'; pausa = false; cuenta = 3.6; ultimaCifra = ''; carro.reiniciar(); parciales = []; acum = 0; avisoSalto = false; polvo.limpiar(); marcas.limpiar(); iguala(); camReset = true;
+  sonido.iniciar(); copiloto.despertar(); copiloto.preparar(); pantallaCompleta(); ver(null); estado = 'cuenta'; pausa = false; cuenta = 3.6; ultimaCifra = ''; carro.reiniciar(); parciales = []; acum = 0; avisoSalto = false; polvo.limpiar(); piedras.limpiar(); marcas.limpiar(); iguala(); camReset = true;
   ctl.soltar(); ctl.activo = true; cl.add('corriendo'); $('hud').hidden = $('bPausa').hidden = false; $('tactil').hidden = !TACTIL; $('parcial').className = ''; document.activeElement?.blur();
 }
 function ponerPausa(v) { if (estado !== 'carrera' && estado !== 'cuenta') return; pausa = v; ctl.soltar(); ctl.activo = !v; ver(v ? 'pPausa' : null); if (v) { copiloto.callar(); sonido.suspender(); } else { sonido.reanudar(); previo = performance.now(); } }
-function volverCheckpoint() { if (estado !== 'carrera' || pausa) return; carro.alCheckpoint(); polvo.limpiar(); marcas.ult = [null, null]; iguala(); camReset = true; avisoSalto = false; copiloto.reubicar(carro.q.s); $('aviso').classList.remove('v'); }
+function volverCheckpoint() { if (estado !== 'carrera' || pausa) return; carro.alCheckpoint(); polvo.limpiar(); piedras.limpiar(); marcas.ult = [null, null]; iguala(); camReset = true; avisoSalto = false; copiloto.reubicar(carro.q.s); $('aviso').classList.remove('v'); }
 function aviso(t, s = 1.6) { $('aviso').textContent = t; $('aviso').classList.add('v'); avisoT = s; }
 function pantallaCompleta() { if (!TACTIL || document.fullscreenElement) return; const d = document.documentElement; d.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); }
 let finN = 0;
@@ -80,7 +80,7 @@ function pasoJuego() {
   const e = estado === 'carrera' ? ctl.leer() : { giro: 0, gas: 0, freno: estado === 'fin' ? 1 : 0, mano: false }; Object.assign(A, B); if (estado === 'fin' && carro.f < .5) e.freno = 0;
   carro.paso(e); for (const k of ['x', 'y', 'z', 'h']) B[k] = carro[k];
   if (carro.golpe > 1.2) { sonido.choque(carro.golpe); sacudida = Math.min(.5, carro.golpe * .03); susp.vr += (Math.random() - .5) * carro.golpe * .3; for (let i = 0; i < 8; i++) polvo.soltar(carro.x, carro.y + .5, carro.z, (Math.random() - .5) * 6, Math.random() * 2, (Math.random() - .5) * 6, 1.2, .5, .7); }
-  if (carro.caida > 2) { sonido.choque(carro.caida * .55); susp.vy -= carro.caida * .35; sacudida = Math.max(sacudida, .12); for (let i = 0; i < 16; i++) polvo.soltar(carro.x + (Math.random() - .5) * 2, carro.y + .1, carro.z + (Math.random() - .5) * 3, (Math.random() - .5) * 7 + carro.vx * .3, Math.random() * 1.6, (Math.random() - .5) * 7 + carro.vz * .3, 1.8, .55, 1.1); }
+  if (carro.caida > 2) { sonido.choque(carro.caida * .55); susp.vy -= carro.caida * .35; sacudida = Math.max(sacudida, .12); for (let i = 0; i < 14; i++) piedras.soltar(carro.x + (Math.random() - .5) * 2, carro.y + .1, carro.z + (Math.random() - .5) * 3, carro.vx * .5 + (Math.random() - .5) * 6, 1 + Math.random() * 3, carro.vz * .5 + (Math.random() - .5) * 6); for (let i = 0; i < 16; i++) polvo.soltar(carro.x + (Math.random() - .5) * 2, carro.y + .1, carro.z + (Math.random() - .5) * 3, (Math.random() - .5) * 7 + carro.vx * .3, Math.random() * 1.6, (Math.random() - .5) * 7 + carro.vz * .3, 1.8, .55, 1.1); }
   // Suspensión visual (resortes)
   const sp = (n, v, o) => { susp[v] += ((o - susp[n]) * V.rigidez - susp[v] * V.amortiguacion) * PASO; susp[n] += susp[v] * PASO; };
   sp('r', 'vr', Math.max(-.11, Math.min(.11, carro.ay * V.balanceo * .75))); sp('p', 'vp', carro.aire ? .03 : Math.max(-.075, Math.min(.06, -carro.ax * V.cabeceo))); sp('y', 'vy', carro.aire ? .09 : Math.sin(carro.q.s * 1.9) * Math.sin(carro.q.s * .73) * V.vibracion * Math.min(1, Math.abs(carro.f) / 10));
@@ -90,6 +90,7 @@ function pasoJuego() {
     const x = carro.x - sn * 1.3 + cs * (l ? -.8 : .8), z = carro.z - cs * 1.3 - sn * (l ? -.8 : .8); if (carro.aire) { marcas.poner(l, 0, 0, 0); continue; }
     marcas.poner(l, x, z, v < .5 ? 0 : Math.min(.75, .13 + der * .7));
     if (v > 2.5 && Math.random() < Math.min(.8, v / 60 + der * .75)) polvo.soltar(x, carro.y + .16, z, carro.vx * .22 + (Math.random() - .5) * 2, .5 + Math.random() * (.8 + der), carro.vz * .22 + (Math.random() - .5) * 2, .75 + der * 1.1 + v * .012, .2 + der * .42 + v * .004, .75 + der * .6 + Math.random() * .4);
+    if (v > 3 && Math.random() < Math.min(.85, v / 110 + der * .8)) { const f = .25 + Math.random() * .3, l2 = (Math.random() - .5) * (1.5 + der * 4); piedras.soltar(x, carro.y + .08, z, carro.vx * f + cs * l2, 1 + Math.random() * (1.4 + der * 2.4), carro.vz * f - sn * l2); }
   }
   if (estado !== 'carrera') return;
   const E = carro.evento;
@@ -118,7 +119,7 @@ function dibujar(dt, a) {
     if (sacudida > .005) { cam.position.x += (Math.random() - .5) * sacudida; cam.position.y += (Math.random() - .5) * sacudida; sacudida *= Math.exp(-7 * dt); }
     mirar.set(x + Math.sin(camH) * K.mirarAdelante, mezcla(cam.position.y - K.altura, y, .5) + K.mirarAltura, z + Math.cos(camH) * K.mirarAdelante); cam.lookAt(mirar); const f = K.fovBase + u * u * K.fovExtra; cam.fov = camReset ? f : cam.fov + (f - cam.fov) * Math.min(1, dt * 4); camReset = false;
   }
-  cam.updateProjectionMatrix(); mundo.actualizar(cam, x, y, z, reloj); polvo.actualizar(dt); render.render(escena, cam);
+  cam.updateProjectionMatrix(); mundo.actualizar(cam, x, y, z, reloj); polvo.actualizar(dt); piedras.actualizar(dt); render.render(escena, cam);
 }
 const centrosPublico = () => [...new Set(publico.map(p => p.grupo))].map(g => { const l = publico.filter(p => p.grupo === g); return [l.reduce((s, p) => s + p.x, 0) / l.length, l.reduce((s, p) => s + p.z, 0) / l.length]; }); let centros = centrosPublico();
 function hud(dt) {
