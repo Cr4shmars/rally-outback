@@ -13,7 +13,8 @@ export const fmt = ms => ms == null ? 'sin tiempo' : `${Math.floor(ms / 60000)}:
 try { await Promise.race([Promise.all(['800 80px', 'italic 800 80px'].map(f => document.fonts.load(`${f} "Barlow Condensed"`))), new Promise(r => setTimeout(r, 2500))]); } catch {}
 
 let render; try { render = new THREE.WebGLRenderer({ canvas: $('lienzo'), antialias: !TACTIL || devicePixelRatio < 2, powerPreference: 'high-performance' }); } catch { $('carga').firstElementChild.textContent = 'Este navegador no puede mostrar gráficos 3D (WebGL). Prueba con Chrome o Safari actualizados.'; throw new Error('sin WebGL'); }
-render.shadowMap.enabled = true; render.shadowMap.type = THREE.PCFShadowMap;
+render.shadowMap.enabled = true; render.shadowMap.type = THREE.PCFShadowMap; // con shadow.radius da bordes suaves
+render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.12;
 const escena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(K.fovBase, 1, .3, 1500);
 let guardado = +localStorage.getItem('rally.mapa'); if (MAPAS[guardado]) { usarMapa(guardado); montar(); }
 const mundos = {}; let mundo = mundos[NUM] = crearMundo(escena); const modelo = crearCarro(), polvo = new Polvo(escena, TACTIL ? 190 : 280), marcas = new Marcas(escena); escena.add(modelo.raiz); modelo.raiz.rotation.order = 'YXZ';
@@ -156,10 +157,17 @@ if (import.meta.env.DEV) { // ayudas para pruebas, no llegan al sitio publicado
     render.setAnimationLoop(null); if (estado !== 'menu') menu(); cambiarMapa(mapa); correr(); sonido.silenciar(true); bot = nivel; for (let i = 0; i < 250; i++) cuadro(1 / 60); while (carro.q.s < s) cuadro(1 / 60);
     if (vista === 'freno') { bot = 0; ctl.t = { freno: true }; for (let i = 0; i < 14; i++) cuadro(1 / 60); }
     if (vista === 'mano') { bot = 0; ctl.t = { der: true, gas: true, mano: true }; for (let i = 0; i < 26; i++) cuadro(1 / 60); }
-    render.setPixelRatio(1); render.setSize(1280, 720, false); cam.aspect = 16 / 9; cam.updateProjectionMatrix(); polvo.mat.uniforms.alto.value = 720;
+    mundo.sol.castShadow = true; render.setPixelRatio(1); render.setSize(1280, 720, false); cam.aspect = 16 / 9; cam.updateProjectionMatrix(); polvo.mat.uniforms.alto.value = 720;
     const c = { frente: [2.1, 1.25, 4.6], atras: [-2.4, 1.5, -4.6], lado: [4.6, 1.3, 1.6] }[vista];
     if (c) { const sn = Math.sin(carro.h), cs = Math.cos(carro.h); cam.position.set(carro.x + c[0] * cs + c[2] * sn, carro.y + c[1], carro.z - c[0] * sn + c[2] * cs); cam.fov = 42; cam.lookAt(carro.x, carro.y + .65, carro.z); cam.updateProjectionMatrix(); }
     render.render(escena, cam); const u = $('lienzo').toDataURL('image/jpeg', .9); ctl.t = {}; await fetch('http://127.0.0.1:5199/' + nombre + '.jpg', { method: 'POST', body: u }); return [nombre, Math.round(carro.q.s), render.info.render.calls, render.info.render.triangles];
   };
-  window.rally = { get carro() { return carro; }, ctl, render, sonido, copiloto, cambiarMapa, get mundo() { return mundo; }, correr, T, get estado() { return estado; }, bot: n => bot = n, avanzar: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) cuadro(dt); return { estado, s: Math.round(carro.q.s), t: carro.tiempo, info: { ...render.info.render } }; }, ir: s => { carro.colocar(s); iguala(); camReset = true; }, cam, escena, modelo, foto };
+  const VISTAS = [['risco', 2, 690, 'juego'], ['canon', 2, 530, 'juego'], ['mano', 2, 372, 'mano'], ['freno', 2, 740, 'freno'], ['eses', 1, 250, 'juego'], ['frente', 1, 110, 'frente'], ['atras', 1, 200, 'atras'], ['lado', 1, 105, 'lado']];
+  const serie = async (n, sel) => { const o = []; for (const [k, m, s, v] of VISTAS) if (!sel || sel.includes(k)) o.push(await foto(n + '_' + k, m, s, v)); return o.join(' | '); };
+  const hoja = async (nombre, pares) => { // junta pares antes/después en una imagen
+    const c = document.createElement('canvas'), W = 800, H = 450, x = c.getContext('2d'); c.width = W * 2; c.height = H * pares.length;
+    for (let i = 0; i < pares.length; i++) for (let j = 0; j < 2; j++) { const im = await createImageBitmap(await (await fetch('http://127.0.0.1:5199/' + pares[i][j] + '.jpg')).blob()); x.drawImage(im, j * W, i * H, W, H); x.fillStyle = 'rgba(20,10,14,.8)'; x.fillRect(j * W, i * H, j ? 118 : 92, 38); x.fillStyle = '#ffc20e'; x.font = '800 26px "Barlow Condensed"'; x.fillText(j ? 'DESPUÉS' : 'ANTES', j * W + 12, i * H + 28); }
+    await fetch('http://127.0.0.1:5199/' + nombre + '.jpg', { method: 'POST', body: c.toDataURL('image/jpeg', .88) });
+  };
+  window.rally = { serie, hoja, get carro() { return carro; }, ctl, render, sonido, copiloto, cambiarMapa, get mundo() { return mundo; }, correr, T, get estado() { return estado; }, bot: n => bot = n, avanzar: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) cuadro(dt); return { estado, s: Math.round(carro.q.s), t: carro.tiempo, info: { ...render.info.render } }; }, ir: s => { carro.colocar(s); iguala(); camReset = true; }, cam, escena, modelo, foto };
 }

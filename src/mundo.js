@@ -11,10 +11,10 @@ export const uTiempo = { value: 0 };
 
 export function crearMundo(raiz) { // construye el mapa que esté activo en pista.js, en su propio grupo
   const escena = new THREE.Group(); raiz.add(escena); raiz.fog = new THREE.Fog(NIEBLA, 90, 340);
-  escena.add(new THREE.HemisphereLight('#ffc9b8', '#8a3a24', 1.75));
-  const sol = new THREE.DirectionalLight('#ffd9a0', 2.9); escena.add(sol, sol.target);
-  const relleno = new THREE.DirectionalLight('#ff9fa8', .95); relleno.position.set(.5, .45, -.8); escena.add(relleno);
-  sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); Object.assign(sol.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 5, far: 130 }); sol.shadow.bias = -.0012; sol.shadow.normalBias = .05;
+  escena.add(new THREE.HemisphereLight('#ffd6c4', '#8a5c40', 1.7));
+  const sol = new THREE.DirectionalLight('#ffc68c', 3.7); escena.add(sol, sol.target);
+  const relleno = new THREE.DirectionalLight('#e2a48c', .95); relleno.position.set(.5, .45, -.8); escena.add(relleno);
+  sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.radius = 3.2; Object.assign(sol.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 5, far: 130 }); sol.shadow.bias = -.0012; sol.shadow.normalBias = .05;
 
   // ---- Cielo de atardecer con sol ----
   const cielo = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 14), new THREE.ShaderMaterial({
