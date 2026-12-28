@@ -117,7 +117,7 @@ function dibujar(dt, a) {
     const u = Math.min(1, v / 41), D = K.distancia + u * .9; pos.set(x - Math.sin(camH) * D, y + K.altura, z - Math.cos(camH) * D); if (MAPA.lados) { const q = consultar(pos.x, pos.z, carro.q.i); if (Math.abs(q.d) > PIE - .7 && q.dist < 12 && altoLado(q.s, q.d) > 1) { const p = enPista(Math.max(0, q.s), Math.sign(q.d) * (PIE - .7)); pos.x = p.x; pos.z = p.z; } } // la cámara no se mete en la pared
     pos.y = Math.max(pos.y, alturaSuelo(pos.x, pos.z) + 1.2); if (camReset) cam.position.copy(pos); cam.position.x = pos.x; cam.position.z = pos.z; cam.position.y += (pos.y - cam.position.y) * (1 - Math.exp(-9 * dt));
     if (sacudida > .005) { cam.position.x += (Math.random() - .5) * sacudida; cam.position.y += (Math.random() - .5) * sacudida; sacudida *= Math.exp(-7 * dt); }
-    mirar.set(x + Math.sin(camH) * K.mirarAdelante, mezcla(cam.position.y - K.altura, y, .5) + K.mirarAltura, z + Math.cos(camH) * K.mirarAdelante); cam.lookAt(mirar); const f = K.fovBase + u * u * K.fovExtra; cam.fov = camReset ? f : cam.fov + (f - cam.fov) * Math.min(1, dt * 4); camReset = false;
+    mirar.set(x + Math.sin(camH) * K.mirarAdelante, mezcla(cam.position.y - K.altura, y, .5) + K.mirarAltura, z + Math.cos(camH) * K.mirarAdelante); cam.lookAt(mirar); const f = K.fovBase + u ** 1.6 * K.fovExtra; cam.fov = camReset ? f : cam.fov + (f - cam.fov) * Math.min(1, dt * 4); camReset = false;
   }
   cam.updateProjectionMatrix(); mundo.actualizar(cam, x, y, z, reloj); polvo.actualizar(dt); piedras.actualizar(dt); render.render(escena, cam);
 }

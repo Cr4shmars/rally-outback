@@ -30,7 +30,7 @@ export function crearReflejos(render) {
 }
 
 export function crearMundo(raiz) { // construye el mapa que esté activo en pista.js, en su propio grupo
-  const escena = new THREE.Group(); raiz.add(escena); raiz.fog = new THREE.Fog(NIEBLA, 90, 340);
+  const escena = new THREE.Group(); raiz.add(escena); raiz.fog = new THREE.Fog(NIEBLA, 8, 335);
   escena.add(new THREE.HemisphereLight('#ffd6c4', '#8a5c40', 1.7));
   const sol = new THREE.DirectionalLight('#ffc68c', 3.7); escena.add(sol, sol.target);
   const relleno = new THREE.DirectionalLight('#e2a48c', .95); relleno.position.set(.5, .45, -.8); escena.add(relleno);
@@ -50,7 +50,10 @@ export function crearMundo(raiz) { // construye el mapa que esté activo en pist
     const p = g.attributes.position; for (let k = 0; k < p.count; k++) { const n = 1 + .11 * Math.sin(p.getX(k) * 9 + i) + .09 * Math.cos(p.getZ(k) * 8); p.setX(k, p.getX(k) * n); p.setZ(k, p.getZ(k) * n); }
     mesas.push(pintar(mover(g, Math.sin(a) * r, -4, Math.cos(a) * r, 0, a, 0, w * 1.5, h, w * .8), ['#c8683f', '#ba5c40', '#b0553c'][i % 3]));
   }
-  const mm = new THREE.Mesh(unir(mesas), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false })); mm.geometry.computeVertexNormals(); fondo.add(mm); escena.add(fondo);
+  // Las mesetas están más lejos que la niebla: llevan su propia bruma, más densa al pie
+  const matMesa = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }), nb = new THREE.Color(NIEBLA).getRGB({}, THREE.SRGBColorSpace);
+  matMesa.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vAlto;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlto = position.y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAlto;').replace('#include <fog_fragment>', `gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${[nb.r, nb.g, nb.b].map(x => x.toFixed(3))}), mix(.86, .42, smoothstep(-2., 52., vAlto)));`); };
+  const mm = new THREE.Mesh(unir(mesas), matMesa); mm.geometry.computeVertexNormals(); fondo.add(mm); escena.add(fondo);
 
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   // Capas de roca de las paredes: el color depende de la altura

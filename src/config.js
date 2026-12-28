@@ -56,7 +56,7 @@ export const VISUAL = {
 
 export const CAMARA = {
   distancia: 6.4, altura: 2.55, mirarAdelante: 5, mirarAltura: 1.1,
-  suavidadGiro: 5.5, fovBase: 62, fovExtra: 17,
+  suavidadGiro: 5.5, fovBase: 58, fovExtra: 24,
 };
 
 // Tiempo máximo aceptado (ms). El mínimo de cada mapa está en mapas.js. Deben coincidir con firestore.rules.
