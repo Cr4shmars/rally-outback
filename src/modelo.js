@@ -40,13 +40,22 @@ export function crearCarro(reflejos) {
   const num = lienzo(128, 128, (c) => { c.fillStyle = '#ffc20e'; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); c.fillStyle = '#15161a'; c.font = '800 88px "Barlow Condensed", Arial Narrow, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('26', 63, 70); });
   const mn = new THREE.MeshLambertMaterial({ map: num, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
   for (const x of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.46, .46), mn); p.position.set(x * .889, .61, .3); p.rotation.y = x * Math.PI / 2; chasis.add(p); }
-  // Luces de freno que se encienden
-  const luzF = new THREE.MeshBasicMaterial({ color: '#ff2a1a', transparent: true, opacity: 0 }), lf = new THREE.Group();
-  for (const x of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.37, .16, .02), luzF); p.position.set(x * .53, .79, -2.24); lf.add(p); } chasis.add(lf);
+  // Luces emisivas (no dependen del sol) con un resplandor aditivo barato, sin posproceso
+  const luzD = new THREE.MeshBasicMaterial({ color: '#fff3cf', toneMapped: false }), luzF = new THREE.MeshBasicMaterial({ color: '#8c0f0c', toneMapped: false });
+  const halo = lienzo(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.18, 'rgba(255,255,255,.55)'); g.addColorStop(.5, 'rgba(255,255,255,.13)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+  const brillo = (color, opacity) => new THREE.SpriteMaterial({ map: halo, color, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
+  const hD = brillo('#ffd98a', .6), hF = brillo('#ff2412', 0), halosF = [];
+  const lentes = [], calaveras = [];
+  for (const x of [-1, 1]) {
+    lentes.push(caja(.32, .1, .02, x * .575, .665, 2.135, '#fff', -.35, x * .32), cil(.085, .085, .02, 10, x * .5, .42, 2.21, '#fff', Math.PI / 2, 0, 0)); calaveras.push(caja(.37, .16, .02, x * .53, .79, -2.24, '#fff'));
+    const d = new THREE.Sprite(hD); d.position.set(x * .56, .6, 2.36); d.scale.setScalar(1.05); const f = new THREE.Sprite(hF); f.position.set(x * .53, .79, -2.36); f.scale.setScalar(1.3); chasis.add(d, f); halosF.push(f);
+  }
+  chasis.add(new THREE.Mesh(unir(lentes), luzD), new THREE.Mesh(unir(calaveras), luzF)); let nivelF = 0;
+  const freno = (v, dt = 1) => { nivelF += ((v ? 1 : 0) - nivelF) * Math.min(1, dt * 18); luzF.color.setRGB(.26 + .74 * nivelF, .006 + .05 * nivelF, .005 + .025 * nivelF); hF.opacity = .1 + .8 * nivelF; };
 
   const gr = [cil(.335, .335, .23, 14, 0, 0, 0, '#1c1a1a', 0, 0, Math.PI / 2)];
   for (const x of [-1, 1]) { gr.push(cil(.235, .235, .02, 14, x * .112, 0, 0, '#3a2c12', 0, 0, Math.PI / 2), cil(.06, .06, .03, 6, x * .122, 0, 0, ORO, 0, 0, Math.PI / 2)); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; gr.push(caja(.025, .055, .21, x * .122, Math.sin(a) * .125, Math.cos(a) * .125, ORO, -a)); } gr.push(pintar(mover(new THREE.TorusGeometry(.232, .018, 4, 14), x * .115, 0, 0, 0, Math.PI / 2, 0), ORO)); }
   const gRueda = unir(gr), ruedas = [];
   for (const [x, z] of [[.8, 1.33], [-.8, 1.33], [.8, -1.3], [-.8, -1.3]]) { const dir = new THREE.Group(), w = new THREE.Mesh(gRueda, goma); w.castShadow = true; dir.position.set(x, .335, z); dir.add(w); raiz.add(dir); ruedas.push({ dir, w, x, z, y: .335 }); }
-  return { raiz, chasis, ruedas, freno: v => { luzF.opacity = v ? 1 : 0; } };
+  return { raiz, chasis, ruedas, freno };
 }

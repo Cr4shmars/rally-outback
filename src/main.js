@@ -108,7 +108,7 @@ function dibujar(dt, a) {
   if (camReset) { pitch = op; roll = or; } pitch += (op - pitch) * k; roll += (or - roll) * k; R.position.set(x, y, z); R.rotation.set(pitch, h, roll);
   modelo.chasis.rotation.set(susp.p, 0, susp.r); modelo.chasis.position.y = Math.max(-.11, susp.y); giroR[0] += carro.f / .335 * dt; const e = ctl.activo ? ctl.leer() : {}; giroR[1] += (e.mano ? 0 : carro.f / .335 + (e.gas && v < 7 ? 14 : 0)) * dt;
   const cd = v > 4 ? Math.atan2(carro.r, Math.abs(carro.f)) : 0; modelo.ruedas.forEach((w, i) => { w.w.rotation.x = giroR[i < 2 ? 0 : 1]; if (i < 2) w.dir.rotation.y = Math.max(-.6, Math.min(.6, carro.volante * .42 * (1 - v / 70) - cd * .8)); const g = carro.aire ? -.1 : Math.max(-.07, Math.min(.1, alturaSuelo(x + cs * w.x + sn * w.z, z - sn * w.x + cs * w.z) - (y - Math.sin(pitch) * w.z + Math.sin(roll) * w.x))); w.dir.position.y += (w.y + g - w.dir.position.y) * Math.min(1, dt * 25); });
-  modelo.freno(estado === 'carrera' && e.freno);
+  modelo.freno(estado === 'carrera' && (e.freno || e.mano), dt);
 
   // Cámara en tercera persona
   if (estado === 'menu') { const t = reloj * .12 + 2.4, m = innerWidth > innerHeight; pos.set(x + Math.sin(t) * 6.6, y + 1.7, z + Math.cos(t) * 6.6); cam.position.copy(pos); cam.position.y = Math.max(pos.y, alturaSuelo(pos.x, pos.z) + .7); const lx = Math.cos(t), lz = -Math.sin(t), d = m ? -1.7 : 0; cam.lookAt(x + lx * d, y + (m ? .8 : -.4), z + lz * d); cam.fov = m ? 48 : 66; camReset = true; }
