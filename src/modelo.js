@@ -96,5 +96,5 @@ export function crearCarro(reflejos) {
   for (let i = 0; i < 24; i++) { const a = (i + .5) * Math.PI / 12; gr.push(caja(.2, .012, .03, 0, Math.sin(a) * .335, Math.cos(a) * .335, '#262323', Math.PI / 2 - a + 0)); } // tacos
   const gRueda = unir(gr), ruedas = [];
   for (const [x, z] of [[.8, EJES[0]], [-.8, EJES[0]], [.8, EJES[1]], [-.8, EJES[1]]]) { const dir = new THREE.Group(), w = new THREE.Mesh(gRueda, goma); w.castShadow = true; dir.position.set(x, .335, z); dir.add(w); raiz.add(dir); ruedas.push({ dir, w, x, z, y: .335 }); }
-  return { raiz, chasis, ruedas, freno };
+  return { raiz, chasis, ruedas, freno, pintura };
 }

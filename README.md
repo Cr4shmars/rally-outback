@@ -28,6 +28,8 @@ Cada cambio en `main` se publica solo con GitHub Actions.
 - `src/pista.js`: convierte el mapa en camino, terreno y curvas numeradas
 - `src/copiloto.js`: avisos de curva en pantalla y con la voz del dispositivo
 - `src/escenario.js`, `src/mundo.js`, `src/modelo.js`: dónde va cada objeto y cómo se ve
+- `src/tierra.js`, `src/efectos.js`: sombreador del terreno (no cambia la forma de la pista), polvo, piedritas y marcas
+- Calidad Alta o Baja: `aplicarCalidad` y `calidad` en `src/main.js`
 - `src/tabla.js`, `firestore.rules`: jugadores y tabla
 
 Si cambias el manejo o la pista, los tiempos anteriores dejan de ser comparables.

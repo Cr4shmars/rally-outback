@@ -6,7 +6,7 @@ import { Carro } from './fisica.js';
 import { MAPA, NUM, INICIO, LARGO, PUNTOS, PIE, usarMapa, altoLado, enPista, alturaSuelo, consultar } from './pista.js'; import { MAPAS } from './mapas.js';
 import { obstaculos, publico, montar } from './escenario.js'; import { Copiloto } from './copiloto.js';
 import { crearMundo, crearReflejos } from './mundo.js'; import { crearCarro } from './modelo.js'; import { Polvo, Piedras, Marcas } from './efectos.js';
-import { Controles, TACTIL } from './controles.js'; import { Sonido } from './audio.js'; import * as T from './tabla.js';
+import { tierras } from './tierra.js'; import { Controles, TACTIL } from './controles.js'; import { Sonido } from './audio.js'; import * as T from './tabla.js';
 
 const $ = id => document.getElementById(id), cl = document.documentElement.classList; if (TACTIL) cl.add('es-tactil');
 export const fmt = ms => ms == null ? 'sin tiempo' : `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
@@ -27,7 +27,7 @@ const ctl = new Controles($('tactil'), () => volverCheckpoint(), () => ponerPaus
 // ---------- Mapas ----------
 function cambiarMapa(n) {
   if (n === NUM || estado !== 'menu') return; usarMapa(n); montar(); localStorage.setItem('rally.mapa', n);
-  mundo.grupo.visible = false; const sombra = mundo.sol.castShadow; mundo = mundos[n] ??= crearMundo(escena); mundo.grupo.visible = true; mundo.sol.castShadow = sombra;
+  mundo.grupo.visible = false; const sombra = mundo.sol.castShadow; mundo = mundos[n] ??= crearMundo(escena); mundo.grupo.visible = true; mundo.sol.castShadow = sombra; aplicarCalidad();
   carro = new Carro(obstaculos); mejores = leerParciales(); centros = centrosPublico(); camReset = true; menu();
 }
 let cargando = false; const botonesMapa = [...document.querySelectorAll('[data-mapa]')];
@@ -128,12 +128,24 @@ function hud(dt) {
 }
 
 // ---------- Bucle ----------
-let previo = performance.now(), pr = 1, muestras = 0, suma = 0; const PRMAX = Math.min(devicePixelRatio || 1, TACTIL ? 1.6 : 2); pr = PRMAX;
+// Calidad: Alta o Baja. Sin elección del jugador es automática: empieza en Baja en celulares modestos y baja sola si el juego va lento
+let previo = performance.now(), muestras = 0, suma = 0, calentar = 40, elegida = localStorage.getItem('rally.calidad'); if (elegida !== 'alta' && elegida !== 'baja') elegida = null;
+let baja = elegida ? elegida === 'baja' : TACTIL && ((navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4);
+const prMax = () => Math.min(devicePixelRatio || 1, baja ? 1 : TACTIL ? 1.6 : 2); let pr = prMax();
+function aplicarCalidad() {
+  for (const m of tierras) if (m.defines.DETALLE !== +!baja) { m.defines.DETALLE = +!baja; m.needsUpdate = true; } // sin grano fino ni relieve
+  modelo.pintura.clearcoat = baja ? 0 : .6; polvo.max = Math.round(polvo.n * (baja ? .45 : 1)); piedras.max = baja ? 45 : piedras.n;
+  const s = mundo.sol.shadow, t = baja ? 1024 : 2048; s.radius = baja ? 1.6 : 3.2; if (s.mapSize.x !== t) { s.mapSize.set(t, t); s.map?.dispose(); s.map = null; }
+  for (const b of document.querySelectorAll('[data-cal]')) b.setAttribute('aria-pressed', (b.dataset.cal === 'baja') === baja);
+}
+function ponerCalidad(b) { baja = b; pr = prMax(); mundo.sol.castShadow = true; aplicarCalidad(); tamano(); muestras = suma = 0; calentar = 40; }
+for (const b of document.querySelectorAll('[data-cal]')) b.addEventListener('click', () => { elegida = b.dataset.cal; localStorage.setItem('rally.calidad', elegida); ponerCalidad(elegida === 'baja'); if (pausa) dibujar(0, 1); });
 function tamano() { const w = innerWidth, h = innerHeight; render.setPixelRatio(pr); render.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); polvo.mat.uniforms.alto.value = h * pr; }
-addEventListener('resize', tamano); tamano();
-function calidad(ms) { // baja la resolución y luego las sombras si el equipo no da el ancho
-  if (ms > 120) return; suma += ms; if (++muestras < 80) return; const m = suma / muestras; muestras = suma = 0;
-  if (m > 21 && pr > .8) { pr = Math.max(.8, pr - .25); tamano(); } else if (m > 26 && mundo.sol.castShadow) mundo.sol.castShadow = false;
+addEventListener('resize', tamano); tamano(); aplicarCalidad();
+function calidad(ms) { // si el equipo no da el ancho: Baja (celular), menos resolución y al final sin sombras. Meta: 60 en PC, 30 o más en celular
+  if (ms > 120) return; if (calentar > 0) { calentar--; return; } suma += ms; if (++muestras < 80) return; const m = suma / muestras; muestras = suma = 0;
+  if (m < (TACTIL ? (baja ? 36 : 23) : 19)) return; const piso = elegida === 'alta' ? 1 : baja ? .75 : 1; calentar = 20;
+  if (TACTIL && !baja && !elegida) ponerCalidad(true); else if (pr > piso) { pr = Math.max(piso, pr - .25); tamano(); } else if (!baja && !elegida) ponerCalidad(true); else if (baja && m > (TACTIL ? 36 : 28)) mundo.sol.castShadow = false;
 }
 function cuadro(dt) {
   reloj += dt;
@@ -165,10 +177,10 @@ if (import.meta.env.DEV) { // ayudas para pruebas, no llegan al sitio publicado
   };
   const VISTAS = [['risco', 2, 690, 'juego'], ['canon', 2, 530, 'juego'], ['mano', 2, 372, 'mano'], ['freno', 2, 740, 'freno'], ['eses', 1, 250, 'juego'], ['frente', 1, 110, 'frente'], ['atras', 1, 200, 'atras'], ['lado', 1, 105, 'lado']];
   const serie = async (n, sel) => { const o = []; for (const [k, m, s, v] of VISTAS) if (!sel || sel.includes(k)) o.push(await foto(n + '_' + k, m, s, v)); return o.join(' | '); };
-  const hoja = async (nombre, pares) => { // junta pares antes/después en una imagen
+  const hoja = async (nombre, pares, tit = ['ANTES', 'DESPUÉS']) => { // junta pares antes/después en una imagen
     const c = document.createElement('canvas'), W = 800, H = 450, x = c.getContext('2d'); c.width = W * 2; c.height = H * pares.length;
-    for (let i = 0; i < pares.length; i++) for (let j = 0; j < 2; j++) { const im = await createImageBitmap(await (await fetch('http://127.0.0.1:5199/' + pares[i][j] + '.jpg')).blob()); x.drawImage(im, j * W, i * H, W, H); x.fillStyle = 'rgba(20,10,14,.8)'; x.fillRect(j * W, i * H, j ? 118 : 92, 38); x.fillStyle = '#ffc20e'; x.font = '800 26px "Barlow Condensed"'; x.fillText(j ? 'DESPUÉS' : 'ANTES', j * W + 12, i * H + 28); }
+    for (let i = 0; i < pares.length; i++) for (let j = 0; j < 2; j++) { const im = await createImageBitmap(await (await fetch('http://127.0.0.1:5199/' + pares[i][j] + '.jpg')).blob()); x.drawImage(im, j * W, i * H, W, H); x.fillStyle = 'rgba(20,10,14,.8)'; x.fillRect(j * W, i * H, j ? 118 : 92, 38); x.fillStyle = '#ffc20e'; x.font = '800 26px "Barlow Condensed"'; x.fillText(tit[j], j * W + 12, i * H + 28); }
     await fetch('http://127.0.0.1:5199/' + nombre + '.jpg', { method: 'POST', body: c.toDataURL('image/jpeg', .88) });
   };
-  window.rally = { serie, hoja, get carro() { return carro; }, ctl, render, sonido, copiloto, cambiarMapa, get mundo() { return mundo; }, correr, T, get estado() { return estado; }, bot: n => bot = n, avanzar: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) cuadro(dt); return { estado, s: Math.round(carro.q.s), t: carro.tiempo, info: { ...render.info.render } }; }, ir: s => { carro.colocar(s); iguala(); camReset = true; }, cam, escena, modelo, foto };
+  window.rally = { get calidad() { return { baja, pr, elegida, sombra: mundo.sol.castShadow, mapa: mundo.sol.shadow.mapSize.x }; }, ponerCalidad, medir: calidad, cuadro, serie, hoja, get carro() { return carro; }, ctl, render, sonido, copiloto, cambiarMapa, get mundo() { return mundo; }, correr, T, get estado() { return estado; }, bot: n => bot = n, avanzar: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) cuadro(dt); return { estado, s: Math.round(carro.q.s), t: carro.tiempo, info: { ...render.info.render } }; }, ir: s => { carro.colocar(s); iguala(); camReset = true; }, cam, escena, modelo, foto };
 }
