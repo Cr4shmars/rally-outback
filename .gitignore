@@ -2,3 +2,5 @@ node_modules
 dist
 .claude
 *.log
+imagenes de referencia
+*.blend1

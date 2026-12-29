@@ -17,7 +17,7 @@ render.shadowMap.enabled = true; render.shadowMap.type = THREE.PCFShadowMap; // 
 render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.12;
 const escena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(K.fovBase, 1, .3, 1500);
 let guardado = +localStorage.getItem('rally.mapa'); if (MAPAS[guardado]) { usarMapa(guardado); montar(); }
-const mundos = {}; let mundo = mundos[NUM] = crearMundo(escena); const modelo = crearCarro(crearReflejos(render)), polvo = new Polvo(escena, TACTIL ? 190 : 280), piedras = new Piedras(escena), marcas = new Marcas(escena); escena.add(modelo.raiz); modelo.raiz.rotation.order = 'YXZ';
+const mundos = {}; let mundo = mundos[NUM] = crearMundo(escena); const modelo = await crearCarro(crearReflejos(render)).catch(e => { $('carga').firstElementChild.textContent = 'No se pudo cargar el carro. Revisa tu conexión y recarga la página.'; throw e; }), polvo = new Polvo(escena, TACTIL ? 190 : 280), piedras = new Piedras(escena), marcas = new Marcas(escena); escena.add(modelo.raiz); modelo.raiz.rotation.order = 'YXZ';
 let carro = new Carro(obstaculos); const sonido = new Sonido(), copiloto = new Copiloto($('nota'), sonido);
 
 let estado = 'menu', pausa = false, cuenta = 0, ultimaCifra = '', acum = 0, reloj = 0, espera = 0, parciales = [], mejores = leerParciales(), avisoT = 0, avisoSalto = false, sacudida = 0;
