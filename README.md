@@ -1,6 +1,6 @@
 # Rally Outback
 
-Rally arcade 3D en el navegador, contra el reloj, con dos mapas: **Outback** (1.4 km, camino ancho, para practicar) y **Los Barrancos** (1.8 km, angosto, entre paredes y precipicios, con copiloto que canta las curvas del 1, muy cerrada, al 6, casi recta). Hecho con Three.js y Vite.
+Rally arcade 3D en el navegador, contra el reloj, con dos mapas: **Outback** (1.4 km, camino ancho, para practicar) y **Los Barrancos** (1.8 km, angosto, entre paredes y precipicios, con copiloto que canta las curvas del 1, muy cerrada, al 6, casi recta). Hay dos carros, azul y rojo, que solo cambian de aspecto: se manejan igual. Hecho con Three.js y Vite.
 
 **Jugar:** <https://cr4shmars.github.io/rally-outback/>
 
@@ -28,7 +28,7 @@ Cada cambio en `main` se publica solo con GitHub Actions.
 - `src/pista.js`: convierte el mapa en camino, terreno y curvas numeradas
 - `src/copiloto.js`: avisos de curva en pantalla y con la voz del dispositivo
 - `src/escenario.js`, `src/mundo.js`, `src/modelo.js`: dónde va cada objeto y cómo se ve
-- `blender/carro.py`: construye el carro en Blender y genera `src/carro.glb` y `blender/carro.blend`. Se corre con `blender -b --factory-startup -P blender/carro.py`
+- `blender/carro.py` (azul) y `blender/carro_rojo.py` (rojo): construyen cada carro en Blender y generan su `.glb` en `src/` y su `.blend`. Se corren con `blender -b --factory-startup -P blender/carro.py`. Comparten las herramientas de `blender/taller.py`
 - `src/tierra.js`, `src/efectos.js`: sombreador del terreno (no cambia la forma de la pista), polvo, piedritas y marcas
 - Calidad Alta o Baja: `aplicarCalidad` y `calidad` en `src/main.js`
 - `src/tabla.js`, `firestore.rules`: jugadores y tabla

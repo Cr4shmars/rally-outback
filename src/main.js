@@ -5,7 +5,7 @@ import { PASO, VISUAL as V, CAMARA as K } from './config.js';
 import { Carro } from './fisica.js';
 import { MAPA, NUM, INICIO, LARGO, PUNTOS, PIE, usarMapa, altoLado, enPista, alturaSuelo, consultar } from './pista.js'; import { MAPAS } from './mapas.js';
 import { obstaculos, publico, montar } from './escenario.js'; import { Copiloto } from './copiloto.js';
-import { crearMundo, crearReflejos } from './mundo.js'; import { crearCarro } from './modelo.js'; import { Polvo, Piedras, Marcas } from './efectos.js';
+import { crearMundo, crearReflejos } from './mundo.js'; import { crearCarro, CARROS } from './modelo.js'; import { Polvo, Piedras, Marcas } from './efectos.js';
 import { tierras } from './tierra.js'; import { Controles, TACTIL } from './controles.js'; import { Sonido } from './audio.js'; import * as T from './tabla.js';
 
 const $ = id => document.getElementById(id), cl = document.documentElement.classList; if (TACTIL) cl.add('es-tactil');
@@ -17,7 +17,8 @@ render.shadowMap.enabled = true; render.shadowMap.type = THREE.PCFShadowMap; // 
 render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.12;
 const escena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(K.fovBase, 1, .3, 1500);
 let guardado = +localStorage.getItem('rally.mapa'); if (MAPAS[guardado]) { usarMapa(guardado); montar(); }
-const mundos = {}; let mundo = mundos[NUM] = crearMundo(escena); const modelo = await crearCarro(crearReflejos(render)).catch(e => { $('carga').firstElementChild.textContent = 'No se pudo cargar el carro. Revisa tu conexión y recarga la página.'; throw e; }), polvo = new Polvo(escena, TACTIL ? 190 : 280), piedras = new Piedras(escena), marcas = new Marcas(escena); escena.add(modelo.raiz); modelo.raiz.rotation.order = 'YXZ';
+const mundos = {}; let mundo = mundos[NUM] = crearMundo(escena); const reflejos = crearReflejos(render), modelos = {}; let nombreCarro = localStorage.getItem('rally.carro'); if (!Object.hasOwn(CARROS, nombreCarro)) nombreCarro = 'azul';
+let modelo = modelos[nombreCarro] = await crearCarro(reflejos, nombreCarro).catch(e => { $('carga').firstElementChild.textContent = 'No se pudo cargar el carro. Revisa tu conexión y recarga la página.'; throw e; }), polvo = new Polvo(escena, TACTIL ? 190 : 280), piedras = new Piedras(escena), marcas = new Marcas(escena); escena.add(modelo.raiz); modelo.raiz.rotation.order = 'YXZ';
 let carro = new Carro(obstaculos); const sonido = new Sonido(), copiloto = new Copiloto($('nota'), sonido);
 
 let estado = 'menu', pausa = false, cuenta = 0, ultimaCifra = '', acum = 0, reloj = 0, espera = 0, parciales = [], mejores = leerParciales(), avisoT = 0, avisoSalto = false, sacudida = 0;
@@ -32,6 +33,17 @@ function cambiarMapa(n) {
 }
 let cargando = false; const botonesMapa = [...document.querySelectorAll('[data-mapa]')];
 for (const b of botonesMapa) { const m = MAPAS[b.dataset.mapa]; b.innerHTML = `${m.nombre}<small>${((m.meta - m.salida) / 1000).toFixed(1)} km. ${m.detalle}</small>`; b.addEventListener('click', () => { const n = +b.dataset.mapa; if (n === NUM || cargando) return; cargando = true; $('carga').classList.remove('fuera'); setTimeout(() => { try { cambiarMapa(n); render.compile(escena, cam); } finally { cargando = false; previo = performance.now(); $('carga').classList.add('fuera'); } }, 60); }); }
+
+// ---------- Carros: solo cambia el aspecto ----------
+const botonesCarro = [...document.querySelectorAll('[data-carro]')]; let pedido = nombreCarro;
+function marcarCarro() { for (const b of botonesCarro) b.setAttribute('aria-pressed', b.dataset.carro === nombreCarro); }
+async function cambiarCarro(n) {
+  pedido = n; if (n === nombreCarro) return;
+  if (!modelos[n]) { let m; try { m = await crearCarro(reflejos, n); } catch { if (pedido === n) { pedido = nombreCarro; aviso('No se pudo cargar el carro. Revisa tu conexión.'); } return; } modelos[n] ??= m; }
+  if (pedido !== n || n === nombreCarro) return; if (estado !== 'menu') { pedido = nombreCarro; return; } // ya eligió otro o empezó a correr
+  escena.remove(modelo.raiz); modelo = modelos[n]; modelo.raiz.rotation.order = 'YXZ'; escena.add(modelo.raiz); nombreCarro = n; localStorage.setItem('rally.carro', n); aplicarCalidad(); marcarCarro();
+}
+for (const b of botonesCarro) b.addEventListener('click', () => cambiarCarro(b.dataset.carro)); marcarCarro();
 
 // ---------- Estados ----------
 const PANELES = ['pNombre', 'pMenu', 'pPausa', 'pFin', 'pTabla'];
@@ -182,5 +194,5 @@ if (import.meta.env.DEV) { // ayudas para pruebas, no llegan al sitio publicado
     for (let i = 0; i < pares.length; i++) for (let j = 0; j < 2; j++) { const im = await createImageBitmap(await (await fetch('http://127.0.0.1:5199/' + pares[i][j] + '.jpg')).blob()); x.drawImage(im, j * W, i * H, W, H); x.fillStyle = 'rgba(20,10,14,.8)'; x.fillRect(j * W, i * H, j ? 118 : 92, 38); x.fillStyle = '#ffc20e'; x.font = '800 26px "Barlow Condensed"'; x.fillText(tit[j], j * W + 12, i * H + 28); }
     await fetch('http://127.0.0.1:5199/' + nombre + '.jpg', { method: 'POST', body: c.toDataURL('image/jpeg', .88) });
   };
-  window.rally = { get calidad() { return { baja, pr, elegida, sombra: mundo.sol.castShadow, mapa: mundo.sol.shadow.mapSize.x }; }, ponerCalidad, medir: calidad, cuadro, serie, hoja, get carro() { return carro; }, ctl, render, sonido, copiloto, cambiarMapa, get mundo() { return mundo; }, correr, T, get estado() { return estado; }, bot: n => bot = n, avanzar: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) cuadro(dt); return { estado, s: Math.round(carro.q.s), t: carro.tiempo, info: { ...render.info.render } }; }, ir: s => { carro.colocar(s); iguala(); camReset = true; }, cam, escena, modelo, foto };
+  window.rally = { get calidad() { return { baja, pr, elegida, sombra: mundo.sol.castShadow, mapa: mundo.sol.shadow.mapSize.x }; }, ponerCalidad, medir: calidad, cuadro, serie, hoja, get carro() { return carro; }, ctl, render, sonido, copiloto, cambiarMapa, get mundo() { return mundo; }, correr, T, get estado() { return estado; }, bot: n => bot = n, avanzar: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) cuadro(dt); return { estado, s: Math.round(carro.q.s), t: carro.tiempo, info: { ...render.info.render } }; }, ir: s => { carro.colocar(s); iguala(); camReset = true; }, cam, escena, get modelo() { return modelo; }, cambiarCarro, foto };
 }

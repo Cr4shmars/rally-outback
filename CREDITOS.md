@@ -15,10 +15,10 @@ Todas las grabaciones vienen de Freesound con licencia **CC0 1.0** (dominio púb
 
 El silbido del turbo y los pitidos de la cuenta regresiva son sintetizados con Web Audio.
 
-Los nombres de modelos aparecen solo como título de las grabaciones. El carro del juego se modeló desde cero en Blender, inspirado en los sedanes de rally de los 2000, sin marcas ni logos, y no está asociado a ningún fabricante.
+Los nombres de modelos aparecen solo como título de las grabaciones. Los carros del juego se modelaron desde cero en Blender, inspirados en sedanes de rally, sin marcas ni logos, y no están asociados a ningún fabricante. El rojo se modeló con ayuda de Antigravity a partir de una imagen generada con IA.
 
 ## Programas y tipografía
 - [Three.js](https://threejs.org) (MIT), [Vite](https://vite.dev) (MIT), [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0)
 - Tipografía [Barlow Condensed](https://github.com/jpt/barlow) de Jeremy Tribby (SIL OFL 1.1)
 
-Carro: hecho en Blender para este juego. Demás modelos, pista, texturas y letreros: hechos por código para este juego.
+Carros: hechos en Blender para este juego. Demás modelos, pista, texturas y letreros: hechos por código para este juego.
