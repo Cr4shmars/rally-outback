@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lienzo } from './geom.js';
-import azul from './carro.glb?url'; import rojo from './carro_rojo.glb?url';
+import azul from './carro.glb?url'; import rojo from './carro_rojo.glb?url'; import blanco from './carro_blanco.glb?url';
 const EJES = [1.33, -1.3], RADIO = .335, APARTE = { Pintura: 'pintura', Cristal: 'cristal', Faro: 'faro', Freno: 'freno' };
 
 // via: distancia de cada rueda al centro; faro y freno: [x, y, z] de sus resplandores
 export const CARROS = {
   azul: { url: azul, via: .78, faro: [.7, .64, 2.16], freno: [.68, .74, -2.2] },
   rojo: { url: rojo, via: .835, faro: [.68, .64, 2.04], freno: [.68, .86, -1.97], cristal: .46 },
+  blanco: { url: blanco, via: .775, ejes: [1.32, -1.295], radio: .3265, faro: [.66, .69, 2.06], freno: [.69, .86, -2.02], cristal: .46 },
 };
 
 // Junta las mallas de una pieza en pocos grupos; el color de cada material pasa a los vértices
@@ -23,7 +24,7 @@ function grupos(nodo, aparte = APARTE) {
 }
 
 export async function crearCarro(reflejos, nombre) {
-  const { url, via: VIA, faro: pD, freno: pF, cristal: opC } = CARROS[nombre];
+  const { url, via: VIA, faro: pD, freno: pF, cristal: opC, ejes = EJES, radio = RADIO } = CARROS[nombre];
   const { scene } = await new GLTFLoader().loadAsync(url), pieza = n => scene.getObjectByName(n);
   const raiz = new THREE.Group(), chasis = new THREE.Group(); raiz.add(chasis);
   const pintura = new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: .3, roughness: .36, clearcoat: .6, clearcoatRoughness: .05, envMap: reflejos, envMapIntensity: .32 });
@@ -37,8 +38,8 @@ export async function crearCarro(reflejos, nombre) {
   let nivelF = 0; const freno = (v, dt = 1) => { nivelF += ((v ? 1 : 0) - nivelF) * Math.min(1, dt * 18); luzF.color.setRGB(.36 + .64 * nivelF, .012 + .05 * nivelF, .008 + .025 * nivelF); hF.opacity = .1 + .8 * nivelF; };
   // Ruedas: giran; el cáliper solo acompaña la dirección
   const gR = grupos(pieza('Rueda'), {}).resto, gC = grupos(pieza('Caliper'), {}).resto, ruedas = [];
-  for (const [x, z] of [[VIA, EJES[0]], [-VIA, EJES[0]], [VIA, EJES[1]], [-VIA, EJES[1]]]) {
-    const dir = new THREE.Group(), w = new THREE.Mesh(gR, resto), c = new THREE.Mesh(gC, resto); w.castShadow = true; w.scale.x = c.scale.x = Math.sign(x); dir.position.set(x, RADIO, z); dir.add(w, c); raiz.add(dir); ruedas.push({ dir, w, x, z, y: RADIO });
+  for (const [x, z] of [[VIA, ejes[0]], [-VIA, ejes[0]], [VIA, ejes[1]], [-VIA, ejes[1]]]) {
+    const dir = new THREE.Group(), w = new THREE.Mesh(gR, resto), c = new THREE.Mesh(gC, resto); w.castShadow = true; w.scale.x = c.scale.x = Math.sign(x); dir.position.set(x, radio, z); dir.add(w, c); raiz.add(dir); ruedas.push({ dir, w, x, z, y: radio });
   }
   return { raiz, chasis, ruedas, freno, pintura };
 }
