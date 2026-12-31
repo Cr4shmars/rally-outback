@@ -21,4 +21,7 @@ Los nombres de modelos aparecen solo como título de las grabaciones. Los carros
 - [Three.js](https://threejs.org) (MIT), [Vite](https://vite.dev) (MIT), [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0)
 - Tipografía [Barlow Condensed](https://github.com/jpt/barlow) de Jeremy Tribby (SIL OFL 1.1)
 
-Carros: hechos en Blender para este juego. Demás modelos, pista, texturas y letreros: hechos por código para este juego.
+Carros: hechos en Blender para este juego. Demás modelos, pista, cielo y letreros: hechos por código para este juego.
+
+## Texturas
+Las de `src/texturas/` (tierra, grava, roca, cortezas, plantas, canguro y público) son imágenes generadas con IA en Antigravity el 31 de diciembre de 2026 y preparadas con `scripts/texturas.py`. Las personas del público son ficticias. El pasto se dibuja por código.

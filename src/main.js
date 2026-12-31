@@ -3,9 +3,9 @@ import './estilos.css';
 import * as THREE from 'three';
 import { PASO, VISUAL as V, CAMARA as K } from './config.js';
 import { Carro } from './fisica.js';
-import { MAPA, NUM, INICIO, LARGO, PUNTOS, PIE, usarMapa, altoLado, enPista, alturaSuelo, consultar } from './pista.js'; import { MAPAS } from './mapas.js';
+import { MAPA, NUM, INICIO, LARGO, PUNTOS, PIE, usarMapa, altoLado, onda, enPista, alturaSuelo, consultar } from './pista.js'; import { MAPAS } from './mapas.js';
 import { obstaculos, publico, montar } from './escenario.js'; import { Copiloto } from './copiloto.js';
-import { crearMundo, crearReflejos } from './mundo.js'; import { crearCarro, CARROS } from './modelo.js'; import { Polvo, Piedras, Marcas } from './efectos.js';
+import { crearMundo } from './mundo.js'; import { cargarTexturas } from './texturas.js'; import { crearCarro, CARROS } from './modelo.js'; import { Polvo, Piedras, Marcas, Agua } from './efectos.js';
 import { tierras } from './tierra.js'; import { Controles, TACTIL } from './controles.js'; import { Sonido } from './audio.js'; import * as T from './tabla.js';
 
 const $ = id => document.getElementById(id), cl = document.documentElement.classList; if (TACTIL) cl.add('es-tactil');
@@ -14,11 +14,12 @@ try { await Promise.race([Promise.all(['800 80px', 'italic 800 80px'].map(f => d
 
 let render; try { render = new THREE.WebGLRenderer({ canvas: $('lienzo'), antialias: !TACTIL || devicePixelRatio < 2, powerPreference: 'high-performance' }); } catch { $('carga').firstElementChild.textContent = 'Este navegador no puede mostrar gráficos 3D (WebGL). Prueba con Chrome o Safari actualizados.'; throw new Error('sin WebGL'); }
 render.shadowMap.enabled = true; render.shadowMap.type = THREE.PCFShadowMap; // con shadow.radius da bordes suaves
-render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.12;
+render.toneMapping = THREE.ACESFilmicToneMapping; 
 const escena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(K.fovBase, 1, .3, 1500);
 let guardado = +localStorage.getItem('rally.mapa'); if (MAPAS[guardado]) { usarMapa(guardado); montar(); }
-const mundos = {}; let mundo = mundos[NUM] = crearMundo(escena); const reflejos = crearReflejos(render), modelos = {}; let nombreCarro = localStorage.getItem('rally.carro'); if (!Object.hasOwn(CARROS, nombreCarro)) nombreCarro = 'azul';
-let modelo = modelos[nombreCarro] = await crearCarro(reflejos, nombreCarro).catch(e => { $('carga').firstElementChild.textContent = 'No se pudo cargar el carro. Revisa tu conexión y recarga la página.'; throw e; }), polvo = new Polvo(escena, TACTIL ? 190 : 280), piedras = new Piedras(escena), marcas = new Marcas(escena); escena.add(modelo.raiz); modelo.raiz.rotation.order = 'YXZ';
+await cargarTexturas(TACTIL ? 4 : 8).catch(e => { $('carga').firstElementChild.textContent = 'No se pudieron cargar las imágenes del juego. Revisa tu conexión y recarga la página.'; throw e; });
+const mundos = {}; let mundo = mundos[NUM] = crearMundo(escena, render); const modelos = {}; let nombreCarro = localStorage.getItem('rally.carro'); if (!Object.hasOwn(CARROS, nombreCarro)) nombreCarro = 'azul';
+let modelo = modelos[nombreCarro] = await crearCarro(mundo.reflejos, nombreCarro).catch(e => { $('carga').firstElementChild.textContent = 'No se pudo cargar el carro. Revisa tu conexión y recarga la página.'; throw e; }), polvo = new Polvo(escena, TACTIL ? 190 : 280), agua = new Agua(escena, TACTIL ? 120 : 210), piedras = new Piedras(escena), marcas = new Marcas(escena); escena.add(modelo.raiz); modelo.raiz.rotation.order = 'YXZ';
 let carro = new Carro(obstaculos); const sonido = new Sonido(), copiloto = new Copiloto($('nota'), sonido);
 
 let estado = 'menu', pausa = false, cuenta = 0, ultimaCifra = '', acum = 0, reloj = 0, espera = 0, parciales = [], mejores = leerParciales(), avisoT = 0, avisoSalto = false, sacudida = 0;
@@ -28,7 +29,7 @@ const ctl = new Controles($('tactil'), () => volverCheckpoint(), () => ponerPaus
 // ---------- Mapas ----------
 function cambiarMapa(n) {
   if (n === NUM || estado !== 'menu') return; usarMapa(n); montar(); localStorage.setItem('rally.mapa', n);
-  mundo.grupo.visible = false; const sombra = mundo.sol.castShadow; mundo = mundos[n] ??= crearMundo(escena); mundo.grupo.visible = true; mundo.sol.castShadow = sombra; aplicarCalidad();
+  mundo.grupo.visible = false; const sombra = mundo.sol.castShadow; mundo = mundos[n] ??= crearMundo(escena, render); mundo.grupo.visible = true; mundo.sol.castShadow = sombra; escena.fog = mundo.niebla; aplicarCalidad();
   carro = new Carro(obstaculos); mejores = leerParciales(); centros = centrosPublico(); camReset = true; menu();
 }
 let cargando = false; const botonesMapa = [...document.querySelectorAll('[data-mapa]')];
@@ -39,7 +40,7 @@ const botonesCarro = [...document.querySelectorAll('[data-carro]')]; let pedido 
 function marcarCarro() { for (const b of botonesCarro) b.setAttribute('aria-pressed', b.dataset.carro === nombreCarro); }
 async function cambiarCarro(n) {
   pedido = n; if (n === nombreCarro) return;
-  if (!modelos[n]) { let m; try { m = await crearCarro(reflejos, n); } catch { if (pedido === n) { pedido = nombreCarro; aviso('No se pudo cargar el carro. Revisa tu conexión.'); } return; } modelos[n] ??= m; }
+  if (!modelos[n]) { let m; try { m = await crearCarro(mundo.reflejos, n); } catch { if (pedido === n) { pedido = nombreCarro; aviso('No se pudo cargar el carro. Revisa tu conexión.'); } return; } modelos[n] ??= m; }
   if (pedido !== n || n === nombreCarro) return; if (estado !== 'menu') { pedido = nombreCarro; return; } // ya eligió otro o empezó a correr
   escena.remove(modelo.raiz); modelo = modelos[n]; modelo.raiz.rotation.order = 'YXZ'; escena.add(modelo.raiz); nombreCarro = n; localStorage.setItem('rally.carro', n); aplicarCalidad(); marcarCarro();
 }
@@ -49,15 +50,15 @@ for (const b of botonesCarro) b.addEventListener('click', () => cambiarCarro(b.d
 const PANELES = ['pNombre', 'pMenu', 'pPausa', 'pFin', 'pTabla'];
 function ver(p) { for (const k of PANELES) $(k).hidden = k !== p; }
 function menu() {
-  estado = 'menu'; pausa = false; ctl.activo = false; ctl.soltar(); cl.remove('corriendo'); $('hud').hidden = $('tactil').hidden = $('bPausa').hidden = true; $('cuenta').textContent = ''; $('aviso').classList.remove('v'); carro.reiniciar(); copiloto.preparar(); for (const b of botonesMapa) b.setAttribute('aria-pressed', +b.dataset.mapa === NUM); $('mNotas').hidden = !MAPA.copiloto; polvo.limpiar(); piedras.limpiar(); marcas.limpiar(); iguala();
+  estado = 'menu'; pausa = false; ctl.activo = false; ctl.soltar(); cl.remove('corriendo'); $('hud').hidden = $('tactil').hidden = $('bPausa').hidden = true; $('cuenta').textContent = ''; $('aviso').classList.remove('v'); carro.reiniciar(); copiloto.preparar(); for (const b of botonesMapa) b.setAttribute('aria-pressed', +b.dataset.mapa === NUM); polvo.tema(MAPA.tema); $('mNotas').hidden = !MAPA.copiloto; polvo.limpiar(); agua.limpiar(); piedras.limpiar(); marcas.limpiar(); iguala();
   const j = T.jugador; if (!j) { ver('pNombre'); return; } $('mId').textContent = `#${j.id}`; $('mNombre').textContent = j.nombre; $('mMejor').textContent = fmt(j[MAPA.campo]); ver('pMenu');
 }
 function correr() {
-  sonido.iniciar(); copiloto.despertar(); copiloto.preparar(); pantallaCompleta(); ver(null); estado = 'cuenta'; pausa = false; cuenta = 3.6; ultimaCifra = ''; carro.reiniciar(); parciales = []; acum = 0; avisoSalto = false; polvo.limpiar(); piedras.limpiar(); marcas.limpiar(); iguala(); camReset = true;
+  sonido.iniciar(); copiloto.despertar(); copiloto.preparar(); pantallaCompleta(); ver(null); estado = 'cuenta'; pausa = false; cuenta = 3.6; ultimaCifra = ''; carro.reiniciar(); parciales = []; acum = 0; avisoSalto = false; polvo.limpiar(); agua.limpiar(); piedras.limpiar(); marcas.limpiar(); iguala(); camReset = true;
   ctl.soltar(); ctl.activo = true; cl.add('corriendo'); $('hud').hidden = $('bPausa').hidden = false; $('tactil').hidden = !TACTIL; $('parcial').className = ''; document.activeElement?.blur();
 }
 function ponerPausa(v) { if (estado !== 'carrera' && estado !== 'cuenta') return; pausa = v; ctl.soltar(); ctl.activo = !v; ver(v ? 'pPausa' : null); if (v) { copiloto.callar(); sonido.suspender(); } else { sonido.reanudar(); previo = performance.now(); } }
-function volverCheckpoint() { if (estado !== 'carrera' || pausa) return; carro.alCheckpoint(); polvo.limpiar(); piedras.limpiar(); marcas.ult = [null, null]; iguala(); camReset = true; avisoSalto = false; copiloto.reubicar(carro.q.s); $('aviso').classList.remove('v'); }
+function volverCheckpoint() { if (estado !== 'carrera' || pausa) return; carro.alCheckpoint(); polvo.limpiar(); agua.limpiar(); piedras.limpiar(); marcas.ult = [null, null]; iguala(); camReset = true; avisoSalto = false; copiloto.reubicar(carro.q.s); $('aviso').classList.remove('v'); }
 function aviso(t, s = 1.6) { $('aviso').textContent = t; $('aviso').classList.add('v'); avisoT = s; }
 function pantallaCompleta() { if (!TACTIL || document.fullscreenElement) return; const d = document.documentElement; d.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); }
 let finN = 0;
@@ -85,8 +86,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { pon
 const vertical = matchMedia('(orientation: portrait)'); vertical.addEventListener('change', () => { if (vertical.matches && TACTIL) ponerPausa(true); });
 
 // ---------- Carro en pantalla ----------
-const A = {}, B = {}; let camReset = true, camH = 0; const susp = { r: 0, vr: 0, p: 0, vp: 0, y: 0, vy: 0 }, giroR = [0, 0]; let pitch = 0, roll = 0;
-function iguala() { for (const k of ['x', 'y', 'z', 'h']) A[k] = B[k] = carro[k]; Object.assign(susp, { r: 0, vr: 0, p: 0, vp: 0, y: 0, vy: 0 }); }
+const A = {}, B = {}; let camReset = true, camH = 0, enAgua = false; const susp = { r: 0, vr: 0, p: 0, vp: 0, y: 0, vy: 0 }, giroR = [0, 0]; let pitch = 0, roll = 0;
+function iguala() { for (const k of ['x', 'y', 'z', 'h']) A[k] = B[k] = carro[k]; Object.assign(susp, { r: 0, vr: 0, p: 0, vp: 0, y: 0, vy: 0 }); enAgua = false; }
 const mezcla = (a, b, t) => a + (b - a) * t, mirar = new THREE.Vector3(), pos = new THREE.Vector3();
 function pasoJuego() {
   const e = estado === 'carrera' ? ctl.leer() : { giro: 0, gas: 0, freno: estado === 'fin' ? 1 : 0, mano: false }; Object.assign(A, B); if (estado === 'fin' && carro.f < .5) e.freno = 0;
@@ -95,14 +96,29 @@ function pasoJuego() {
   if (carro.caida > 2) { sonido.choque(carro.caida * .55); susp.vy -= carro.caida * .35; sacudida = Math.max(sacudida, .12); for (let i = 0; i < 14; i++) piedras.soltar(carro.x + (Math.random() - .5) * 2, carro.y + .1, carro.z + (Math.random() - .5) * 3, carro.vx * .5 + (Math.random() - .5) * 6, 1 + Math.random() * 3, carro.vz * .5 + (Math.random() - .5) * 6); for (let i = 0; i < 16; i++) polvo.soltar(carro.x + (Math.random() - .5) * 2, carro.y + .1, carro.z + (Math.random() - .5) * 3, (Math.random() - .5) * 7 + carro.vx * .3, Math.random() * 1.6, (Math.random() - .5) * 7 + carro.vz * .3, 1.8, .55, 1.1); }
   // Suspensión visual (resortes)
   const sp = (n, v, o) => { susp[v] += ((o - susp[n]) * V.rigidez - susp[v] * V.amortiguacion) * PASO; susp[n] += susp[v] * PASO; };
-  sp('r', 'vr', Math.max(-.11, Math.min(.11, carro.ay * V.balanceo * .75))); sp('p', 'vp', carro.aire ? .03 : Math.max(-.075, Math.min(.06, -carro.ax * V.cabeceo))); sp('y', 'vy', carro.aire ? .09 : Math.sin(carro.q.s * 1.9) * Math.sin(carro.q.s * .73) * V.vibracion * Math.min(1, Math.abs(carro.f) / 10));
-  // Polvo y marcas en las llantas traseras
+  const pi = carro.piso, vv = Math.min(1, Math.abs(carro.f) / 10), rug = (.75 + .6 * pi.suelta + 1.7 * pi.aspera) * (onda(carro.q.s * .55) * .65 + onda(carro.q.s * 1.7 + 30) * .35) + 1.9 * pi.corruga * onda(carro.q.s * 2.7 + 9); // cada piso se siente distinto
+  if (pi.corruga > .2 && !carro.aire) sacudida = Math.max(sacudida, pi.corruga * .03 * vv);
+  sp('r', 'vr', Math.max(-.11, Math.min(.11, carro.ay * V.balanceo * .75))); sp('p', 'vp', carro.aire ? .03 : Math.max(-.075, Math.min(.06, -carro.ax * V.cabeceo))); sp('y', 'vy', carro.aire ? .09 : rug * V.vibracion * vv);
+  // Polvo, salpicaduras en charcos y marcas en las llantas
   const v = Math.hypot(carro.vx, carro.vz), sn = Math.sin(carro.h), cs = Math.cos(carro.h), arr = e.gas && v < 9 ? .5 : 0, der = Math.max(carro.derrape, e.mano && v > 4 ? .6 : 0, e.freno && v > 6 ? .35 : 0, arr);
+  const moj = carro.agua > .05 && !carro.aire;
+  if (moj && !enAgua && v > 7) { sonido.splash(v); sacudida = Math.max(sacudida, Math.min(.14, v * .0035)); }
+  enAgua = moj;
   for (const l of [0, 1]) {
     const x = carro.x - sn * 1.3 + cs * (l ? -.8 : .8), z = carro.z - cs * 1.3 - sn * (l ? -.8 : .8); if (carro.aire) { marcas.poner(l, 0, 0, 0); continue; }
     marcas.poner(l, x, z, v < .5 ? 0 : Math.min(.75, .13 + der * .7));
-    if (v > 2.5 && Math.random() < Math.min(.8, v / 60 + der * .75)) polvo.soltar(x, carro.y + .16, z, carro.vx * .22 + (Math.random() - .5) * 2, .5 + Math.random() * (.8 + der), carro.vz * .22 + (Math.random() - .5) * 2, .75 + der * 1.1 + v * .012, .2 + der * .42 + v * .004, .75 + der * .6 + Math.random() * .4);
-    if (v > 3 && Math.random() < Math.min(.85, v / 110 + der * .8)) { const f = .25 + Math.random() * .3, l2 = (Math.random() - .5) * (1.5 + der * 4); piedras.soltar(x, carro.y + .08, z, carro.vx * f + cs * l2, 1 + Math.random() * (1.4 + der * 2.4), carro.vz * f - sn * l2); }
+    if (moj && v > 2) {
+      const lado = l ? -1 : 1, spk = Math.min(1, v / 22);
+      for (const zf of [1.25, -1.2]) if (Math.random() < .55 + spk * .4) {
+        const sx = carro.x + sn * zf + cs * lado * .85, sz = carro.z + cs * zf - sn * lado * .85;
+        const lat = (2.6 + v * .22 + Math.random() * 2.2) * lado;
+        agua.soltar(sx, carro.y + .2, sz, carro.vx * .35 + cs * lat, 2.2 + v * .16 + Math.random() * 2.2, carro.vz * .35 - sn * lat, .7 + spk * 1.05, .42 + spk * .38, .55 + Math.random() * .3);
+      }
+      continue;
+    }
+    const seco = 1 - .8 * pi.humeda, su = pi.suelta;
+    if (v > 2.5 && Math.random() < Math.min(.85, v / 60 + der * .75) * seco * (1 + su * .35)) polvo.soltar(x, carro.y + .16, z, carro.vx * .22 + (Math.random() - .5) * 2, .5 + Math.random() * (.8 + der), carro.vz * .22 + (Math.random() - .5) * 2, .75 + der * 1.1 + v * .012, .2 + der * .42 + v * .004, .75 + der * .6 + Math.random() * .4);
+    if (v > 3 && Math.random() < Math.min(.9, v / 110 + der * .8 + su * .3 * Math.min(1, v / 12))) { const f = .25 + Math.random() * .3, l2 = (Math.random() - .5) * (1.5 + der * 4); piedras.soltar(x, carro.y + .08, z, carro.vx * f + cs * l2, 1 + Math.random() * (1.4 + der * 2.4), carro.vz * f - sn * l2); }
   }
   if (estado !== 'carrera') return;
   const E = carro.evento;
@@ -131,7 +147,7 @@ function dibujar(dt, a) {
     if (sacudida > .005) { cam.position.x += (Math.random() - .5) * sacudida; cam.position.y += (Math.random() - .5) * sacudida; sacudida *= Math.exp(-7 * dt); }
     mirar.set(x + Math.sin(camH) * K.mirarAdelante, mezcla(cam.position.y - K.altura, y, .5) + K.mirarAltura, z + Math.cos(camH) * K.mirarAdelante); cam.lookAt(mirar); const f = K.fovBase + u ** 1.6 * K.fovExtra; cam.fov = camReset ? f : cam.fov + (f - cam.fov) * Math.min(1, dt * 4); camReset = false;
   }
-  cam.updateProjectionMatrix(); mundo.actualizar(cam, x, y, z, reloj); polvo.actualizar(dt); piedras.actualizar(dt); render.render(escena, cam);
+  cam.updateProjectionMatrix(); mundo.actualizar(cam, x, y, z, reloj); polvo.actualizar(dt); agua.actualizar(dt); piedras.actualizar(dt); render.render(escena, cam);
 }
 const centrosPublico = () => [...new Set(publico.map(p => p.grupo))].map(g => { const l = publico.filter(p => p.grupo === g); return [l.reduce((s, p) => s + p.x, 0) / l.length, l.reduce((s, p) => s + p.z, 0) / l.length]; }); let centros = centrosPublico();
 function hud(dt) {
@@ -145,14 +161,15 @@ let previo = performance.now(), muestras = 0, suma = 0, calentar = 40, elegida =
 let baja = elegida ? elegida === 'baja' : TACTIL && ((navigator.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency ?? 8) <= 4);
 const prMax = () => Math.min(devicePixelRatio || 1, baja ? 1 : TACTIL ? 1.6 : 2); let pr = prMax();
 function aplicarCalidad() {
+  modelo.reflejar(mundo.reflejos); mundo.calidad(baja); render.toneMappingExposure = mundo.lugar.expo;
   for (const m of tierras) if (m.defines.DETALLE !== +!baja) { m.defines.DETALLE = +!baja; m.needsUpdate = true; } // sin grano fino ni relieve
-  modelo.pintura.clearcoat = baja ? 0 : .6; polvo.max = Math.round(polvo.n * (baja ? .45 : 1)); piedras.max = baja ? 45 : piedras.n;
+  modelo.pintura.clearcoat = baja ? 0 : .6; polvo.max = Math.round(polvo.n * (baja ? .45 : 1)); agua.max = Math.round(agua.n * (baja ? .5 : 1)); piedras.max = baja ? 45 : piedras.n;
   const s = mundo.sol.shadow, t = baja ? 1024 : 2048; s.radius = baja ? 1.6 : 3.2; if (s.mapSize.x !== t) { s.mapSize.set(t, t); s.map?.dispose(); s.map = null; }
   for (const b of document.querySelectorAll('[data-cal]')) b.setAttribute('aria-pressed', (b.dataset.cal === 'baja') === baja);
 }
 function ponerCalidad(b) { baja = b; pr = prMax(); mundo.sol.castShadow = true; aplicarCalidad(); tamano(); muestras = suma = 0; calentar = 40; }
 for (const b of document.querySelectorAll('[data-cal]')) b.addEventListener('click', () => { elegida = b.dataset.cal; localStorage.setItem('rally.calidad', elegida); ponerCalidad(elegida === 'baja'); if (pausa) dibujar(0, 1); });
-function tamano() { const w = innerWidth, h = innerHeight; render.setPixelRatio(pr); render.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); polvo.mat.uniforms.alto.value = h * pr; }
+function tamano() { const w = innerWidth, h = innerHeight; render.setPixelRatio(pr); render.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); polvo.mat.uniforms.alto.value = agua.mat.uniforms.alto.value = h * pr; }
 addEventListener('resize', tamano); tamano(); aplicarCalidad();
 function calidad(ms) { // si el equipo no da el ancho: Baja (celular), menos resolución y al final sin sombras. Meta: 60 en PC, 30 o más en celular
   if (ms > 120) return; if (calentar > 0) { calentar--; return; } suma += ms; if (++muestras < 80) return; const m = suma / muestras; muestras = suma = 0;
@@ -167,7 +184,7 @@ function cuadro(dt) {
   if (estado === 'carrera' || estado === 'fin') { acum = Math.min(acum + dt, .25); while (acum >= PASO) { pasoJuego(); acum -= PASO; } }
   if (estado === 'fin' && espera > 0 && (espera -= dt) <= 0) { $('hud').hidden = $('tactil').hidden = $('bPausa').hidden = true; cl.remove('corriendo'); ver('pFin'); }
   const e = ctl.activo ? ctl.leer() : { gas: 0 }; let gente = 0; for (const [a, b] of centros) gente = Math.max(gente, 1 - Math.hypot(a - carro.x, b - carro.z) / 60);
-  sonido.actualizar({ v: carro.f, gas: e.gas || 0, derrape: Math.max(carro.derrape, e.mano && Math.abs(carro.f) > 4 ? .5 : 0), aire: carro.aire, fuera: carro.fuera, publico: Math.max(0, gente), espera: estado === 'cuenta', motor: estado !== 'menu' }, dt);
+  sonido.actualizar({ v: carro.f, gas: e.gas || 0, derrape: Math.max(carro.derrape, e.mano && Math.abs(carro.f) > 4 ? .5 : 0), aire: carro.aire, fuera: carro.fuera, agua: carro.agua, piso: carro.piso, publico: Math.max(0, gente), espera: estado === 'cuenta', motor: estado !== 'menu' }, dt);
   dibujar(dt, estado === 'carrera' || estado === 'fin' ? acum / PASO : 1); if (estado !== 'menu') hud(dt);
 }
 render.setAnimationLoop(() => { const t = performance.now(), ms = t - previo; previo = t; if (pausa || document.hidden || (TACTIL && vertical.matches && estado === 'cuenta')) return; calidad(ms); cuadro(Math.min(ms / 1000, .25)); });

@@ -1,10 +1,10 @@
 // Dónde va cada cosa del escenario. Sin Three.js: también define los obstáculos de la física.
-import { MAPA, CURVAS, PUNTOS, INICIO, META, SALTO, enPista, consultar, altoLado } from './pista.js';
+import { MAPA, CURVAS, PUNTOS, INICIO, META, SALTO, SALTOS, CHARCOS, enPista, consultar, altoLado, enCharco } from './pista.js';
 let semilla; const az = () => { semilla = (semilla * 1664525 + 1013904223) >>> 0; return semilla / 4294967296; };
 const entre = (a, b) => a + az() * (b - a);
 const libre = (x, z, m) => { const q = consultar(x, z); return q.dist >= m; };
 
-export const arboles = [], rocas = [], arbustos = [], pasto = [], pacas = [], publico = [], letreros = [], canguros = [], postes = [], mojones = [], obstaculos = [];
+export const arboles = [], rocas = [], arbustos = [], pasto = [], pacas = [], publico = [], letreros = [], canguros = [], postes = [], mojones = [], troncos = [], obstaculos = [];
 
 function outback() {
 // Zonas de público: [desde, hasta, lado (+ derecha), separación]
@@ -67,8 +67,91 @@ function barrancos() {
   for (const [s, d] of [[52, -16], [66, 19], [300, -15], [1230, 16], [1800, 17], [1815, -18]]) { const p = enPista(s, d); if (libre(p.x, p.z, 11)) canguros.push({ x: p.x, z: p.z, h: az() * 6.28, e: entre(.85, 1.15), r: .4 }); }
   obstaculos.push(...arboles, ...rocas.filter(r => r.e > .5), ...pacas, ...postes, ...canguros);
 }
+function bosque() {
+  // Público en salida, meta, doble salto tipo Bunnings + gran charco, doble vado central y salto/charco final
+  const GRADAS = [
+    [INICIO - 12, INICIO + 22, 1, 6.2], [INICIO - 8, INICIO + 18, -1, 6.2],
+    [852, 956, 1, 7.0], [860, 948, -1, 7.0],
+    [5104, 5146, 1, 6.8], [5196, 5236, -1, 6.8],
+    [9492, 9600, 1, 7.0], [9504, 9590, -1, 7.0],
+    [11248, 11358, 1, 7.0], [11258, 11348, -1, 7.0],
+    [META - 24, META + 16, -1, 6.2], [META - 20, META + 14, 1, 6.2],
+  ];
+  const celda = (x, z, t = 8) => Math.floor(x / t) * 65536 + Math.floor(z / t);
+  const gMap = new Map(), aMap = new Map();
+  const meter = (M, x, z, o, t = 8) => { const k = celda(x, z, t); (M.get(k) || M.set(k, []).get(k)).push(o); };
+  const cercaDe = (M, x, z, r2, t = 8) => {
+    const cx = Math.floor(x / t), cz = Math.floor(z / t);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = M.get((cx + i) * 65536 + cz + j); if (l) for (const o of l) if ((o.x - x) ** 2 + (o.z - z) ** 2 < r2) return true; }
+    return false;
+  };
+  GRADAS.forEach(([a, b, lado, sep], grupo) => {
+    for (let s = a; s < b; s += 1.05) for (let f = 0; f < 2; f++) {
+      if (az() < .26) continue;
+      const p = enPista(s + entre(-.25, .25), lado * (sep + .9 + f * 1.0 + entre(-.15, .15)));
+      const q = { x: p.x, z: p.z, h: p.h + lado * Math.PI / 2, grupo, t: az(), e: entre(.88, 1.08) };
+      publico.push(q); meter(gMap, q.x, q.z, q, 10);
+    }
+    for (let s = a - 1; s <= b + 1; s += 3.2) { const p = enPista(s, lado * sep); postes.push({ x: p.x, z: p.z, grupo, r: .14 }); }
+  });
+  for (const s of [INICIO, META]) for (const l of [-1, 1]) { const p = enPista(s, l * MAPA.arco); pacas.push({ x: p.x, z: p.z, h: p.h, r: .6, arco: true }); }
+
+  const N = PUNTOS.length;
+  // Dos capas: eucaliptos completos junto al camino y, detrás, árboles ligeros (tipo 4) que cierran el horizonte
+  const plantar = (cuantos, intentos, distancia, sep2, elegir) => {
+    for (let n = 0, van = 0; n < intentos && van < cuantos; n++) {
+      const d = distancia(), s = entre(4, N - 5), lado = az() < .5 ? 1 : -1, p = enPista(s, lado * d);
+      if (!libre(p.x, p.z, 5.1) || cercaDe(gMap, p.x, p.z, 18, 10) || cercaDe(aMap, p.x, p.z, sep2, 6)) continue;
+      const tipo = elegir(d);
+      // Los árboles tipo 3 inclinan su copa hacia el camino para proyectar sombras cruzadas
+      const h = tipo === 3 ? p.h + (lado > 0 ? Math.PI / 2 : -Math.PI / 2) + entre(-.35, .35) : az() * 6.28;
+      const o = { x: p.x, z: p.z, h, e: entre(.85, 1.55), tipo, r: .36 };
+      arboles.push(o); meter(aMap, o.x, o.z, o, 6); van++;
+    }
+  };
+  plantar(4300, 13000, () => 5.25 + az() ** 1.3 * 9, 11, d => { const r = az(); return d < 9.5 && r < .4 ? 3 : r < .46 ? 0 : r < .94 ? 1 : 2; });
+  plantar(9000, 19000, () => 13 + az() * 27, 9, () => 4);
+  // Matorrales, helechos y arbustos densos hasta la orilla misma de la grava (no sólidos)
+  for (let i = 0; i < 3800; i++) {
+    const d = 3.65 + az() ** 1.8 * 24, s = entre(4, N - 5), p = enPista(s, az() < .5 ? d : -d);
+    if (libre(p.x, p.z, 3.55) && !cercaDe(gMap, p.x, p.z, 12, 10)) arbustos.push({ x: p.x, z: p.z, h: az() * 6.28, e: entre(.65, 1.45), t: az() });
+  }
+  // Pasto espinoso / matas pegadas al borde del camino
+  for (let i = 0; i < 4800; i++) {
+    const d = 3.15 + az() ** 1.7 * 13, s = entre(4, N - 5), p = enPista(s, az() < .5 ? d : -d);
+    if (libre(p.x, p.z, 3.05) && !cercaDe(gMap, p.x, p.z, 10, 10) && enCharco(s, 0) < .05) pasto.push({ x: p.x, z: p.z, h: az() * 6.28, e: entre(.6, 1.35), t: az() });
+  }
+  // Rocas de laterita y troncos caídos a los costados
+  for (let n = 0; n < 1200 && rocas.length < 420; n++) {
+    const d = 5.6 + az() ** 1.7 * 30, p = enPista(entre(6, N - 6), az() < .5 ? d : -d), e = az() < .15 ? entre(1.3, 2.4) : entre(.35, 1.0);
+    if (!libre(p.x, p.z, 5.4 + e * .55) || cercaDe(gMap, p.x, p.z, 14, 10)) continue;
+    rocas.push({ x: p.x, z: p.z, h: az() * 6.28, e, r: e * .82, t: az() });
+  }
+  for (let n = 0; n < 450 && troncos.length < 180; n++) {
+    const d = 4.6 + az() ** 1.4 * 7.5, s = entre(25, N - 25), p = enPista(s, az() < .5 ? d : -d);
+    if (!libre(p.x, p.z, 4.4) || cercaDe(gMap, p.x, p.z, 14, 10)) continue;
+    troncos.push({ x: p.x, z: p.z, h: p.h + entre(-.5, .5), e: entre(.85, 1.5), t: az() });
+  }
+  // Flechas de curvas cerradas (tipos 1 a 3), avisos de salto y avisos de charco/agua
+  for (const c of CURVAS) if (c.tipo <= 3) {
+    const l = c.dir === 'der' ? -1 : 1, m = (c.desde + c.hasta) / 2;
+    for (const s of c.tipo === 1 ? [m - 10, m, m + 10] : [m]) { const p = enPista(s, l * 4.55); letreros.push({ ...p, tipo: c.dir, r: .12, tam: 1.35, alto: 1.75 }); }
+  }
+  for (const r of SALTOS) {
+    if (r.rampa < .9) continue; // evita duplicar cartel en el pre-salto Bunnings
+    const p = enPista(r.s - 60, 4.65); letreros.push({ ...p, tipo: 'salto', r: .12, tam: 1.45, alto: 1.85 });
+  }
+  for (const ch of CHARCOS) {
+    const p = enPista(ch.desde - 48, -4.65); letreros.push({ ...p, tipo: 'agua', r: .12, tam: 1.45, alto: 1.85 });
+  }
+  for (const s of [420, 2900, 6100, 8750]) {
+    const p = enPista(s, 4.65); letreros.push({ ...p, tipo: 'canguro', r: .12, tam: 1.45, alto: 1.85 });
+    const k = enPista(s + 45, 14); if (libre(k.x, k.z, 10)) canguros.push({ x: k.x, z: k.z, h: az() * 6.28, e: entre(.85, 1.15), r: .4 });
+  }
+  obstaculos.push(...arboles, ...rocas.filter(r => r.e > .55), ...pacas, ...postes, ...canguros);
+}
 export function montar() { // rellena las listas para el mapa actual
-  semilla = 20260; for (const l of [arboles, rocas, arbustos, pasto, pacas, publico, letreros, canguros, postes, mojones, obstaculos]) l.length = 0;
-  if (MAPA.lados) barrancos(); else outback();
+  semilla = 20260; for (const l of [arboles, rocas, arbustos, pasto, pacas, publico, letreros, canguros, postes, mojones, troncos, obstaculos]) l.length = 0;
+  if (MAPA.tema === 'bosque') bosque(); else if (MAPA.lados) barrancos(); else outback();
 }
 montar();

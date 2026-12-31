@@ -1,6 +1,6 @@
 // Física arcade con paso fijo. No usa Three.js: el mismo código corre en el juego y en las pruebas.
 import { PASO, MANEJO as M } from './config.js';
-import { alturaSuelo, consultar, enPista, altoLado, MAPA, PUNTOS, PIE, BERMA, CHECKPOINTS, INICIO } from './pista.js';
+import { alturaSuelo, consultar, enPista, altoLado, enCharco, piso, MAPA, PUNTOS, PIE, BERMA, CHECKPOINTS, INICIO } from './pista.js';
 
 const lim = (v, a, b) => v < a ? a : v > b ? b : v;
 const hacia = (v, o, p) => v < o ? Math.min(o, v + p) : Math.max(o, v - p);
@@ -14,7 +14,7 @@ export class Carro {
   celda(x, z) { return Math.floor(x / 8) * 4096 + Math.floor(z / 8); }
   reiniciar() { this.sig = 0; this.pasos = 0; this.tiempo = 0; this.final = null; this.colocar(INICIO - 2.4); }
   colocar(s) {
-    const p = enPista(s); Object.assign(this, { x: p.x, z: p.z, h: p.h, vx: 0, vz: 0, vy: 0, giro: 0, volante: 0, aire: false, tAire: 0, f: 0, r: 0, ax: 0, ay: 0, derrape: 0, golpe: 0, caida: 0, fuera: false, perdido: false, barranco: false, cae: 0, acel: 0 });
+    const p = enPista(s); Object.assign(this, { x: p.x, z: p.z, h: p.h, vx: 0, vz: 0, vy: 0, giro: 0, volante: 0, aire: false, tAire: 0, f: 0, r: 0, ax: 0, ay: 0, derrape: 0, golpe: 0, caida: 0, fuera: false, perdido: false, barranco: false, cae: 0, acel: 0, agua: 0, salpicar: 0, piso: piso(s, 0) });
     this.y = this.suelo = alturaSuelo(p.x, p.z); this.q = consultar(p.x, p.z); this.q = consultar(p.x, p.z, Math.round(s));
   }
   alCheckpoint() { this.colocar(this.sig ? CHECKPOINTS[this.sig - 1] : INICIO - 2.4); }
@@ -27,6 +27,8 @@ export class Carro {
     let sn = Math.sin(this.h), cs = Math.cos(this.h);
     let f = this.vx * sn + this.vz * cs, r = -this.vx * cs + this.vz * sn; // adelante y derecha
     const v = Math.hypot(f, r), fuera = this.fuera = Math.abs(this.q.d) > BERMA || this.q.dist > BERMA + 1;
+    const agua = this.agua = this.aire ? 0 : enCharco(this.q.s, this.q.d);
+    const pi = this.piso = piso(this.q.s, this.q.d), ag = fuera ? Math.min(1, piso(this.q.s, 0).agarre + .15) : pi.agarre; // agarre del piso (1 en los mapas sin secciones); fuera del camino nunca agarra más que en la orilla
     const f0 = f; this.acel = e.gas;
 
     if (!this.aire) {
@@ -34,22 +36,23 @@ export class Carro {
       // Al ir cruzado, el empuje sigue la trayectoria: el derrape no mata la velocidad.
       if (e.gas > 0) f += e.gas * (f < 0 ? M.freno : ac * Math.max(0, 1 - (v / vm) ** 3)) * dt;
       else if (!e.freno) f = hacia(f, 0, M.frenoMotor * dt);
-      if (e.freno > 0) f = f > 0.3 ? Math.max(0, f - e.freno * M.freno * (fuera ? 0.75 : 1) * dt) : Math.max(-M.velReversa, f - e.freno * M.acelReversa * dt);
+      if (e.freno > 0) f = f > 0.3 ? Math.max(0, f - e.freno * M.freno * (fuera ? 0.75 : 1) * ag * dt) : Math.max(-M.velReversa, f - e.freno * M.acelReversa * dt);
       if (e.mano) f = hacia(f, 0, M.frenadoFrenoMano * dt);
       if (fuera && v > M.velMaxFuera) f = hacia(f, 0, M.arrastreFuera * Math.min(1, (v - M.velMaxFuera) / 4) * dt);
+      if (agua > 0 && v > 3) f = hacia(f, 0, agua * (1.8 + 0.011 * v * v) * dt); // resistencia hidrodinámica en charcos
       // Cuestas
       const d = 1.3, pend = (alturaSuelo(this.x + sn * d, this.z + cs * d) - alturaSuelo(this.x - sn * d, this.z - cs * d)) / (2 * d);
       if (v > 0.6 || Math.abs(pend) > 0.25) f -= 5 * lim(pend, -0.5, 0.5) * dt;
 
       // Agarre lateral con saturación
-      const g = M.agarre * (fuera ? M.agarreFuera : 1) * (e.mano ? M.agarreFrenoMano : 1);
+      const g = M.agarre * (fuera ? M.agarreFuera : 1) * (e.mano ? M.agarreFrenoMano : 1) * (1 - 0.18 * agua) * ag;
       const dr = lim(r * M.rigidezLateral, -g, g) * dt, r1 = r - dr;
       if (e.gas > 0 && f > 6 && !e.mano) { const e0 = f * f + r * r, e1 = f * f + r1 * r1; f = Math.sqrt(f * f + (e0 - e1) * M.empujeEnDerrape); }
       r = r1;
 
       // Giro: morro que rota un poco más de lo que el agarre permite = derrape controlable
       const va = Math.max(Math.abs(f), 0.01), alta = 1 - M.reduccionAlta * lim(v / vm, 0, 1);
-      let wm = Math.min(va / M.radioGiroMin, M.sobregiro * M.agarre * (fuera ? M.agarreFuera : 1) / Math.max(v, 1)) * alta;
+      let wm = Math.min(va / M.radioGiroMin, M.sobregiro * M.agarre * (fuera ? M.agarreFuera : 1) * ag / Math.max(v, 1)) * alta;
       if (e.mano && v > 5) wm *= M.giroFrenoMano;
       const beta = v > 3 && f > 0 ? Math.atan2(r, f) : 0;               // + = el carro resbala a la derecha
       let w = this.volante * wm * Math.sign(f || 1) - beta * M.autoAlineacion * (e.mano ? 0.35 : 1);
@@ -59,7 +62,7 @@ export class Carro {
     } else {
       this.giro += (this.volante * M.giroEnAire - this.giro) * dt; this.derrape = 0;
     }
-    this.f = f; this.r = r; this.ax = (f - f0) / dt; this.ay = f * this.giro;
+    this.f = f; this.r = r; this.ax = (f - f0) / dt; this.ay = f * this.giro; this.salpicar = agua * Math.min(1, v / 22);
     this.vx = f * sn - r * cs; this.vz = f * cs + r * sn;
     this.h += this.giro * dt; this.x += this.vx * dt; this.z += this.vz * dt;
     this.chocar();

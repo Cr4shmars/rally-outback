@@ -17,6 +17,9 @@ export class Sonido {
     this.L = { bajo: loop('motor-ralenti', this.filtro), medio: loop('motor-medio', this.filtro), alto: loop('motor-alto', this.filtro), corte: loop('motor-limitador', this.filtro) };
     const pa = c.createBiquadFilter(); pa.type = 'highpass'; pa.frequency.value = 700; pa.connect(this.maestro);
     this.L.grava = loop('grava', this.maestro); this.L.derrape = loop('grava', pa); this.L.publico = loop('publico', this.maestro); this.L.derrape.s.playbackRate.value = 1.35;
+    // Sonido de charco/agua sintetizado con ruido filtrado pasa-banda
+    this.b.agua = this.sintetico('agua'); const fa = c.createBiquadFilter(); fa.type = 'bandpass'; fa.frequency.value = 950; fa.Q.value = .65; fa.connect(this.maestro);
+    this.L.agua = loop('agua', fa);
     // Silbido del turbo: sintetizado
     this.sil = c.createOscillator(); this.sil.type = 'triangle'; this.gSil = c.createGain(); this.gSil.gain.value = 0; this.sil.connect(this.gSil).connect(this.maestro); this.sil.start(); this.listo = true;
   }
@@ -29,6 +32,7 @@ export class Sonido {
   tocar(n, vol = 1, tono = 1) { if (!this.listo) return; const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = this.b[n]; s.playbackRate.value = tono; g.gain.value = vol; s.connect(g).connect(this.maestro); s.start(); }
   pitido(f, d = .16, v = .22) { if (!this.listo) return; const t = this.c.currentTime, o = this.c.createOscillator(), g = this.c.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(this.maestro); o.start(t); o.stop(t + d); }
   choque(f) { const v = lim(f / 14, .12, 1); this.tocar('golpe', v, .85 + Math.random() * .25); if (f > 5) this.tocar('metal', v * .5, .8 + Math.random() * .3); }
+  splash(v) { if (!this.listo) return; const c = this.c, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.b.agua; s.playbackRate.value = .9 + lim(v / 40) * .5; f.type = 'bandpass'; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(420, t + .42); f.Q.value = .7; g.gain.setValueAtTime(lim(v / 26, .18, .9), t); g.gain.exponentialRampToValueAtTime(.001, t + .45); s.connect(f).connect(g).connect(this.maestro); s.start(t); s.stop(t + .46); }
   // e: {v m/s, gas, derrape, aire, fuera, publico 0-1, carrera, espera}
   actualizar(e, dt) {
     const kmh = Math.abs(e.v) * 3.6; this.corte = Math.max(0, this.corte - dt);
@@ -45,7 +49,7 @@ export class Sonido {
     p(L.bajo.s.playbackRate, R / 840); p(L.medio.s.playbackRate, R / 2640); p(L.alto.s.playbackRate, R / 4080);
     p(this.gMotor.gain, e.motor === false ? 0 : (.3 + .42 * gas) * (.75 + .25 * R / 6500)); p(this.filtro.frequency, 700 + R * .22 + gas * (1800 + R * .75), .06);
     p(this.sil.frequency, 2600 + this.turbo * 5200, .08); p(this.gSil.gain, this.turbo ** 2 * .012);
-    const s = e.aire ? 0 : 1; p(L.grava.g.gain, s * lim(kmh / 120) * (e.fuera ? .75 : .42)); p(L.grava.s.playbackRate, .75 + kmh / 190); p(L.derrape.g.gain, s * e.derrape * lim(kmh / 45) * .85); p(L.publico.g.gain, e.publico * .3, .2);
+    const s = e.aire ? 0 : 1, ag = e.agua ?? 0, su = e.piso?.suelta ?? 0, as = e.piso?.aspera ?? 0, co = e.piso?.corruga ?? 0; p(L.grava.g.gain, s * (1 - .55 * ag) * lim(kmh / 120) * (e.fuera ? .75 : .42 + .26 * su + .16 * as + .3 * co)); p(L.grava.s.playbackRate, (.75 + kmh / 190) * (1 + .12 * su - .14 * as - .22 * co)); // la piedrita suena más aguda; lo áspero y el corrugado, más grave p(L.derrape.g.gain, s * e.derrape * lim(kmh / 45) * .85); p(L.agua.g.gain, s * ag * lim(kmh / 32) * .78); p(L.agua.s.playbackRate, .85 + lim(kmh / 120) * .55); p(L.publico.g.gain, e.publico * .3, .2);
   }
   soltarTurbo(v) { this.tocar('blowoff', v * (.4 + this.turbo * .6), .95 + Math.random() * .15); this.turbo *= .2; }
   suspender() { this.c?.suspend().catch(() => {}); } reanudar() { this.c?.resume().catch(() => {}); }

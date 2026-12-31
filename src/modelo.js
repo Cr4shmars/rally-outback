@@ -41,5 +41,5 @@ export async function crearCarro(reflejos, nombre) {
   for (const [x, z] of [[VIA, ejes[0]], [-VIA, ejes[0]], [VIA, ejes[1]], [-VIA, ejes[1]]]) {
     const dir = new THREE.Group(), w = new THREE.Mesh(gR, resto), c = new THREE.Mesh(gC, resto); w.castShadow = true; w.scale.x = c.scale.x = Math.sign(x); dir.position.set(x, radio, z); dir.add(w, c); raiz.add(dir); ruedas.push({ dir, w, x, z, y: radio });
   }
-  return { raiz, chasis, ruedas, freno, pintura };
+  return { raiz, chasis, ruedas, freno, pintura, reflejar: t => { for (const m of [pintura, cristal, resto]) m.envMap = t; } };
 }
